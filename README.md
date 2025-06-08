@@ -2,7 +2,7 @@
 VMmanager - a scalable, secure and easy way to access Proxmox VMs
 
 ## Building and installation
-```bat
+```bash
 uv run manage.py runserver
 ```
 
