@@ -1,7 +1,6 @@
 {% extends "_base.html" %}
 
 {% block content %}
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -54,9 +53,9 @@
                 </thead>
                 <tbody id="table-body" class="bg-white divide-y divide-gray-200">
                     {% for vm in vms %}
-                    <tr class="hover:bg-gray-100 cursor-pointer {% if loop.index is even %}bg-gray-50{% endif %}">
-                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900" data-vm-id="{{ vm.vmid }}">
-                            {{ vm.config.name }}
+                    <tr class="hover:bg-gray-100 cursor-pointer {% if loop.index is even %}bg-gray-50{% endif %}" data-href="/view_device?device_id={{ vm.vmid }}&node_name={{ vm.node }}">
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                            <a href="/view_device?device_id={{ vm.vmid }}&node_name={{ vm.node }}" class="vm-name-link text-blue-500 hover:text-blue-700">{{ vm.config.name }}</a>
                         </td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ vm.vmid }}</td>
                         <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ vm.status.status }}</td>
@@ -96,12 +95,19 @@
     </div>
 
     <script>
-        // Select row by clicking anywhere on it
+        // Select row by clicking anywhere on it, except on links
         document.querySelectorAll('#table-body tr').forEach(row => {
             row.addEventListener('click', function(e) {
-                if (!e.target.matches('input, button, svg, path')) {
+                if (!e.target.closest('a') && !e.target.matches('input, button, svg, path')) {
                     this.classList.toggle('bg-yellow-200');
                 }
+            });
+
+            // Handle click on the VM name link
+            const link = row.querySelector('.vm-name-link');
+            link.addEventListener('click', function(e) {
+                e.stopPropagation(); // Prevent the row click event from firing
+                window.location.href = this.href; // Navigate to the link's href
             });
         });
 
@@ -110,7 +116,7 @@
             const searchTerm = this.value.toLowerCase();
             let visibleCount = 0;
             document.querySelectorAll('#table-body tr').forEach(row => {
-                const name = row.querySelector('td:nth-child(1)').textContent.toLowerCase();
+                const name = row.querySelector('td:nth-child(1) a').textContent.toLowerCase();
                 const vmid = row.querySelector('td:nth-child(2)').textContent.toLowerCase();
                 const status = row.querySelector('td:nth-child(3)').textContent.toLowerCase();
                 const memory = row.querySelector('td:nth-child(4)').textContent.toLowerCase();
@@ -197,10 +203,6 @@
     </script>
 </body>
 </html>
-
-
-
-
 
 
 
