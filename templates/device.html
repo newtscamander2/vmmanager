@@ -1,0 +1,124 @@
+{% extends "_base.html" %}
+
+{% block content %}
+
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Device Details</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-100">
+    <div class="container mx-auto px-4 py-8">
+        <h1 class="text-3xl font-bold mb-6">Device Details</h1>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {% if vm and vm != "Could not get VM" %}
+                {% for device in vm %}
+                    <!-- Basic Information Card -->
+                    <div class="bg-white rounded-lg shadow-md p-6">
+                        <h2 class="text-xl font-semibold mb-4">Basic Information</h2>
+                        <p class="mb-2"><strong>Node:</strong> {{ device.node }}</p>
+                        <p class="mb-2"><strong>VMID:</strong> {{ device.vmid }}</p>
+                        <p class="mb-2"><strong>Name:</strong> {{ device.config.name }}</p>
+                    </div>
+
+                    <!-- Configuration Card -->
+                    <div class="bg-white rounded-lg shadow-md p-6">
+                        <h2 class="text-xl font-semibold mb-4">Configuration</h2>
+                        <p class="mb-2"><strong>OS Type:</strong> {{ device.config.ostype }}</p>
+                        <p class="mb-2"><strong>CPU:</strong> {{ device.config.cpu }}</p>
+                        <p class="mb-2"><strong>CPU Cores:</strong> {{ device.config.cores }}</p>
+                        <p class="mb-2"><strong>Memory:</strong> {{ device.config.memory }} MB</p>
+                        <p class="mb-2"><strong>Sockets:</strong> {{ device.config.sockets }}</p>
+                        <p class="mb-2"><strong>Boot Order:</strong> {{ device.config.boot }}</p>
+                    </div>
+
+                    <!-- Status Card -->
+                    <div class="bg-white rounded-lg shadow-md p-6">
+                        <h2 class="text-xl font-semibold mb-4">Status</h2>
+                        <p class="mb-2"><strong>Status:</strong> {{ device.status.status }}</p>
+                        <p class="mb-2"><strong>Uptime:</strong> {{ device.status.uptime }}</p>
+                        <p class="mb-2"><strong>CPUs:</strong> {{ device.status.cpus }}</p>
+                        <p class="mb-2"><strong>Max Memory:</strong> {{ device.status.maxmem }}</p>
+                        <p class="mb-2"><strong>Max Disk:</strong> {{ device.status.maxdisk }}</p>
+                    </div>
+
+                    <!-- Network and Storage Card -->
+                    <div class="bg-white rounded-lg shadow-md p-6">
+                        <h2 class="text-xl font-semibold mb-4">Network and Storage</h2>
+                        <p class="mb-2"><strong>Net0:</strong> {{ device.config.net0 }}</p>
+                        <p class="mb-2"><strong>Net In:</strong> {{ device.status.netin }}</p>
+                        <p class="mb-2"><strong>Net Out:</strong> {{ device.status.netout }}</p>
+                        <p class="mb-2"><strong>SCSI0:</strong> {{ device.config.scsi0 }}</p>
+                        <p class="mb-2"><strong>Disk Read:</strong> {{ device.status.diskread }}</p>
+                        <p class="mb-2"><strong>Disk Write:</strong> {{ device.status.diskwrite }}</p>
+                    </div>
+
+                    <!-- Snapshots Card -->
+                    <div class="bg-white rounded-lg shadow-md p-6">
+                        <h2 class="text-xl font-semibold mb-4">Snapshots</h2>
+                        <ul class="list-disc pl-5">
+                            {% for snapshot in device.snapshots %}
+                                <li class="mb-2">
+                                    <strong>{{ snapshot.name }}:</strong> {{ snapshot.description }}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <p class="text-red-500">{{ vm|default:"No device information available." }}</p>
+            {% endif %}
+
+            <!-- Monitoring Card -->
+            <div class="bg-white rounded-lg shadow-md p-6 md:col-span-1 lg:col-span-3" style="height: 200%;">
+                <h2 class="text-xl font-semibold mb-4">Monitoring</h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <canvas id="cpuChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Initialize CPU Usage Chart
+        const cpuCtx = document.getElementById('cpuChart').getContext('2d');
+        const cpuChart = new Chart(cpuCtx, {
+            type: 'line',
+            data: {
+                labels: ['0s', '10s', '20s', '30s', '40s', '50s'],
+                datasets: [{
+                    label: 'CPU Usage (%)',
+                    data: [10, 20, 30, 40, 50, 60],
+                    borderColor: 'rgba(75, 192, 192, 1)',
+                    backgroundColor: 'rgba(75, 192, 192, 0.2)',
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        max: 100
+                    }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
+
+
+
+
+
+
+{% endblock content %}

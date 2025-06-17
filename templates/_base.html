@@ -1,0 +1,64 @@
+{% load compress %}
+{% load static %}
+
+{% compress css %}
+<link rel="stylesheet" 
+    href="{% static 'src/output.css' %}">
+{% endcompress %}
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VMmanager</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.3/css/all.min.css">
+</head>
+<body class="bg-gray-100">
+    <!-- Top Navbar -->
+    <nav class="bg-white p-2 shadow">
+        <div class="container mx-auto flex justify-between items-center">
+            <div class="flex items-center">
+                <img src="https://via.placeholder.com/40" alt="Logo" class="h-4">
+                <span class="ml-1 text-xs font-bold">VMmanager</span>
+            </div>
+            <div class="flex items-center">
+                <input type="text" placeholder="Search..." class="border rounded p-1 text-sm">
+                <i class="fas fa-cog ml-2 text-lg"></i>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="flex">
+        <!-- Left Navbar -->
+        <div class="w-24 bg-black text-white p-1 min-h-screen">
+            <ul>
+                <li class="mb-2"><a href="/" class="text-white hover:bg-gray-700 p-1 rounded block text-center text-xs">Dashboard</a></li>
+                <li class="mb-2"><a href="/devices" class="text-white hover:bg-gray-700 p-1 rounded block text-center text-xs">Devices</a></li>
+                <li class="mb-2"><a href="#" class="text-white hover:bg-gray-700 p-1 rounded block text-center text-xs">Administration</a></li>
+
+                <li class="mb-2"><a href="#" class="text-white hover:bg-gray-700 p-1 rounded block text-center text-xs">Reporting</a></li>
+                <li class="mb-2"><a href="#" class="text-white hover:bg-gray-700 p-1 rounded block text-center text-xs">Favorites</a></li>
+                <li class="mb-2"><a href="#" class="text-white hover:bg-gray-700 p-1 rounded block text-center text-xs">Recents</a></li>
+            </ul>
+        </div>
+
+        <!-- Page Content -->
+        <div class="flex-1 p-4">
+{% block content %}
+{% endblock content %}
+        </div>
+    </div>
+</body>
+</html>
+
+
+
+
+
+
+
+
