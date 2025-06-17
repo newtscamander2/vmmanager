@@ -3,8 +3,47 @@ from proxmoxer import ProxmoxAPI
 from proxmoxer.core import ResourceException
 from dotenv import load_dotenv
 import os
+from django.shortcuts import render
+import requests
+
+def view_devices(request):
+    try:
+        response = requests.get('http://localhost:8000/api/vms/get_all_info')
+        response.raise_for_status()  # Raises an HTTPError for bad responses
+        vms = response.json()
+    except requests.exceptions.RequestException as e:
+        # Handle potential errors, such as logging them or providing a user-friendly message
+        vms = []
+        print(f"An error occurred: {e}")
+
+    # Ensure context is a dictionary
+    context = {'vms': vms}
+    return render(request, 'devices.html', context)
+
+
+def view_device(request):
+    device_id = request.GET.get('device_id')
+    node_name = request.GET.get('node_name')
+
+    try:
+        response = requests.get(f'http://localhost:8000/api/vm/get_all_info?device_id={device_id}&node_name={node_name}')
+        response.raise_for_status()  # Raises an HTTPError for bad responses
+        vm = response.json()
+    except requests.exceptions.RequestException as e:
+        # Handle potential errors, such as logging them or providing a user-friendly message
+        vm = ["Could not get VM"]
+        print(f"An error occurred: {e}")
+
+    # Ensure context is a dictionary
+    context = {'vm': vm}
+
+    print(f"The context is: {context=}")
+    return render(request, 'device.html', context)
+
+
 
 def vms_get_all_info(request):
+    load_dotenv()
     proxmox_host = os.getenv("PROXMOX_HOST")
     user = os.getenv("PROXMOX_USER")
     password = os.getenv("PROXMOX_PASSWORD")
@@ -63,6 +102,7 @@ def vms_get_all_info(request):
     return JsonResponse(vms_info, safe=False)
 
 def vm_get_all_info(request):
+    load_dotenv()
     proxmox_host = os.getenv("PROXMOX_HOST")
     user = os.getenv("PROXMOX_USER")
     password = os.getenv("PROXMOX_PASSWORD")
