@@ -1,0 +1,211 @@
+{% extends "_base.html" %}
+
+{% block content %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VM List</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100">
+    <div class="container mx-auto px-4 py-8">
+        <div class="bg-white rounded-lg shadow overflow-hidden">
+            <!-- Search Bar and Buttons -->
+            <div class="p-4 flex justify-between items-center">
+                <input type="text" id="search-bar" placeholder="Search..." class="px-4 py-2 border rounded">
+                <div class="flex items-center space-x-2">
+                    <select id="execute-action" class="px-4 py-2 border rounded">
+                        <option value="" selected disabled hidden>Select an action</option>
+                        <option value="shutdown">Shutdown VM</option>
+                        <option value="start">Start VM</option>
+                        <option value="automation">Run automation</option>
+                    </select>
+                    <button id="reset-filters-btn" class="px-4 py-2 bg-gray-500 text-white rounded hover:bg-gray-600">Reset Filters</button>
+                    <button id="refresh-btn" class="px-4 py-2 bg-blue-500 text-white rounded hover:bg-blue-600">Refresh</button>
+                </div>
+            </div>
+
+            <!-- Table -->
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            Name <button class="filter-btn" data-column="1">↕</button>
+                        </th>
+                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            VMID <button class="filter-btn" data-column="2">↕</button>
+                        </th>
+                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            Status <button class="filter-btn" data-column="3">↕</button>
+                        </th>
+                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            Memory <button class="filter-btn" data-column="4">↕</button>
+                        </th>
+                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            Cores <button class="filter-btn" data-column="5">↕</button>
+                        </th>
+                        <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                            Actions
+                        </th>
+                    </tr>
+                </thead>
+                <tbody id="table-body" class="bg-white divide-y divide-gray-200">
+                    {% for vm in vms %}
+                    <tr class="hover:bg-gray-100 cursor-pointer {% if loop.index is even %}bg-gray-50{% endif %}" data-href="/view_device?device_id={{ vm.vmid }}&node_name={{ vm.node }}">
+                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                            <a href="/view_device?device_id={{ vm.vmid }}&node_name={{ vm.node }}" class="vm-name-link text-blue-500 hover:text-blue-700">{{ vm.config.name }}</a>
+                        </td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ vm.vmid }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ vm.status.status }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ vm.config.memory }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ vm.config.cores }}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                            <div class="relative flex items-center w-48 h-8">
+                                <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
+                                    <span class="text-xs {% if vm.status.status == 'stopped' %}text-left ml-2{% else %}text-right mr-2{% endif %}">
+                                        {% if vm.status.status == 'running' %}Running{% elif vm.status.status == 'paused' %}Paused{% else %}Stopped{% endif %}
+                                    </span>
+                                </div>
+                                <input type="range" min="0" max="2" value="{% if vm.status.status == 'running' %}0{% elif vm.status.status == 'paused' %}1{% else %}2{% endif %}"
+                                       class="absolute w-full h-4 appearance-none bg-gray-200 rounded-full border border-black vm-state-slider"
+                                       data-vm-id="{{ vm.vmid }}">
+                                <button class="ml-2 p-1 bg-blue-500 text-white rounded-full hover:bg-blue-600">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <!-- Pagination -->
+            <div class="px-6 py-4 flex justify-between items-center">
+                <div class="flex items-center space-x-4">
+                    <button id="prev-btn" class="px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300">Previous</button>
+                    <span id="entry-count" class="text-sm text-gray-700">Entries 1 to 10 of 100</span>
+                </div>
+                <button id="next-btn" class="px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300">Next</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Select row by clicking anywhere on it, except on links
+        document.querySelectorAll('#table-body tr').forEach(row => {
+            row.addEventListener('click', function(e) {
+                if (!e.target.closest('a') && !e.target.matches('input, button, svg, path')) {
+                    this.classList.toggle('bg-yellow-200');
+                }
+            });
+
+            // Handle click on the VM name link
+            const link = row.querySelector('.vm-name-link');
+            link.addEventListener('click', function(e) {
+                e.stopPropagation(); // Prevent the row click event from firing
+                window.location.href = this.href; // Navigate to the link's href
+            });
+        });
+
+        // Search functionality
+        document.getElementById('search-bar').addEventListener('input', function() {
+            const searchTerm = this.value.toLowerCase();
+            let visibleCount = 0;
+            document.querySelectorAll('#table-body tr').forEach(row => {
+                const name = row.querySelector('td:nth-child(1) a').textContent.toLowerCase();
+                const vmid = row.querySelector('td:nth-child(2)').textContent.toLowerCase();
+                const status = row.querySelector('td:nth-child(3)').textContent.toLowerCase();
+                const memory = row.querySelector('td:nth-child(4)').textContent.toLowerCase();
+                const cores = row.querySelector('td:nth-child(5)').textContent.toLowerCase();
+
+                if (name.includes(searchTerm) || vmid.includes(searchTerm) || status.includes(searchTerm) || memory.includes(searchTerm) || cores.includes(searchTerm)) {
+                    row.style.display = '';
+                    visibleCount++;
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+            updateEntryCount(visibleCount);
+        });
+
+        // Refresh button functionality
+        document.getElementById('refresh-btn').addEventListener('click', function() {
+            location.reload();
+        });
+
+        // Reset filters button functionality
+        document.getElementById('reset-filters-btn').addEventListener('click', function() {
+            document.getElementById('search-bar').value = '';
+            const event = new Event('input');
+            document.getElementById('search-bar').dispatchEvent(event);
+
+            // Reset sorting
+            const rows = Array.from(document.querySelectorAll('#table-body tr'));
+            const tbody = document.getElementById('table-body');
+            rows.forEach(row => tbody.appendChild(row));
+        });
+
+        // Filter buttons functionality
+        document.querySelectorAll('.filter-btn').forEach(button => {
+            button.addEventListener('click', function() {
+                const columnIndex = this.getAttribute('data-column');
+                const rows = Array.from(document.querySelectorAll('#table-body tr'));
+
+                rows.sort((a, b) => {
+                    const aValue = a.querySelector(`td:nth-child(${columnIndex})`).textContent.toLowerCase();
+                    const bValue = b.querySelector(`td:nth-child(${columnIndex})`).textContent.toLowerCase();
+                    return aValue.localeCompare(bValue);
+                });
+
+                const tbody = document.getElementById('table-body');
+                rows.forEach(row => tbody.appendChild(row));
+
+                // Update entry count after sorting
+                const visibleRows = rows.filter(row => row.style.display !== 'none');
+                updateEntryCount(visibleRows.length);
+            });
+        });
+
+        // Slider functionality to change VM state
+        document.querySelectorAll('.vm-state-slider').forEach(slider => {
+            slider.addEventListener('input', function() {
+                const vmId = this.getAttribute('data-vm-id');
+                const newState = ['Running', 'Paused', 'Stopped'][this.value];
+                const label = this.parentElement.querySelector('span');
+                label.textContent = newState;
+
+                // Update label position based on state
+                if (newState === 'Stopped') {
+                    label.classList.remove('text-right', 'mr-2');
+                    label.classList.add('text-left', 'ml-2');
+                } else {
+                    label.classList.remove('text-left', 'ml-2');
+                    label.classList.add('text-right', 'mr-2');
+                }
+
+                console.log(`VM ${vmId} state changed to ${newState}`);
+                // Here you would typically make an API call to update the VM state
+            });
+        });
+
+        // Update entry count text
+        function updateEntryCount(count) {
+            const total = document.querySelectorAll('#table-body tr').length;
+            document.getElementById('entry-count').textContent = `Entries 1 to ${count} of ${total}`;
+        }
+
+        // Initialize entry count
+        updateEntryCount(document.querySelectorAll('#table-body tr').length);
+    </script>
+</body>
+</html>
+
+
+
+
+
+{% endblock content %}
