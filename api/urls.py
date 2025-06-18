@@ -7,6 +7,11 @@ urlpatterns = [
     path("api/vm/get_all_info", views.vm_get_all_info, name="vm_get_all_info"),
     path("view_device", views.view_device, name="view_device"),
     path("view_devices", views.view_devices, name="view_devices"),
-
-
+    path('api/cpu-usage/', views.cpu_usage),
+    path('api/ram-usage/', views.ram_usage),
+    path('api/disk-used/', views.disk_used),
+    path('api/disk-free/', views.disk_free),
+    path('api/network-in/', views.network_in),
+    path('api/network-out/', views.network_out),
+    path('api/uptime/', views.uptime),
 ]

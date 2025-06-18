@@ -40,6 +40,12 @@ apply-k8s: ## Apply Kubernetes YAML configs for PostgreSQL and Django
 	kubectl apply -f kubernetes/postgres/service.yaml
 	kubectl apply -f kubernetes/django/deployment.yaml
 	kubectl apply -f kubernetes/django/service.yaml
+	kubectl apply -f kubernetes/prometheus/configmap.yaml
+	kubectl apply -f kubernetes/prometheus/deployment.yaml
+	kubectl apply -f kubernetes/prometheus/service.yaml
+	kubectl apply -f kubernetes/grafana/deployment.yaml
+	kubectl apply -f kubernetes/grafana/service.yaml
+
 
 ## Start the Tilt live development environment
 start-tilt: ## Start the Tilt UI and live reload
@@ -57,6 +63,9 @@ down: ## Delete Minikube and remove local Docker image
 	unset DOCKER_CERT_PATH
 	unset MINIKUBE_ACTIVE_DOCKERD
 	docker rmi $(IMAGE_NAME):$(IMAGE_TAG) || true
+
+get-django-ip: ## Get the Django IP and port
+	minikube service django-service --url
 
 ## Just remove the Docker image
 clean: ## Remove local Docker image only
