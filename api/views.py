@@ -26,7 +26,7 @@ def view_device(request):
     node_name = request.GET.get('node_name')
 
     try:
-        response = requests.get(f'http://localhost:8000/api/vm/get_all_info?device_id={device_id}&node_name={node_name}')
+        response = requests.get(f'http://vmmanager.local/api/vm/get_all_info?device_id={device_id}&node_name={node_name}')
         response.raise_for_status()  # Raises an HTTPError for bad responses
         vm = response.json()
     except requests.exceptions.RequestException as e:

@@ -26,7 +26,7 @@ SECRET_KEY = 'django-insecure-n1hq6q0%no#_6)+v+l^d#it4!nfeoy$t4*^%^pmkgig_c*781n
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ["vmmanager.local", "localhost"]
 
 
 # Application definition
@@ -77,12 +77,19 @@ WSGI_APPLICATION = 'vmmanager.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
+import os
+
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'postgres',
+        'USER': 'postgres',
+        'PASSWORD': 'postgres',
+        'HOST': 'postgres-service',
+        'PORT': '5432',
     }
 }
+
 
 
 # Password validation
