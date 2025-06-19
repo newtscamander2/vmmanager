@@ -78,6 +78,7 @@ WSGI_APPLICATION = 'vmmanager.wsgi.application'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
 import os
+import dj_database_url
 
 DATABASES = {
     'default': {
@@ -89,6 +90,8 @@ DATABASES = {
         'PORT': '5432',
     }
 }
+
+
 
 
 
