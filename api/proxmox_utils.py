@@ -73,3 +73,54 @@ def get_single_vm_info(device_id, node_name):
         }
     except ResourceException as e:
         raise e
+
+from proxmoxer import ProxmoxAPI, ResourceException
+
+def get_next_vmid(proxmox=None):
+    if not proxmox:
+        proxmox = connect_to_proxmox()
+
+    used_ids = set()
+    for node in proxmox.nodes.get():
+        for vm in proxmox.nodes(node['node']).qemu.get():
+            used_ids.add(int(vm['vmid']))
+
+    next_id = 1000
+    while next_id in used_ids:
+        next_id += 1
+
+    print(f"The NEXT ID is: {next_id}")
+    return next_id
+
+def clone_vm_from_template(name, cpu, ram_mb, disk_gb, template_vmid=100):
+    proxmox = connect_to_proxmox()
+    vmid = get_next_vmid(proxmox)
+
+    proxmox_host = "vbox"
+
+    # Step 1: Clone the template
+    proxmox.nodes(proxmox_host).qemu(template_vmid).clone.create(
+        newid=vmid,
+        name=name,
+        full=1  # full clone; set to 0 for linked clone (if supported)
+    )
+
+    # Step 2: Configure the cloned VM
+    proxmox.nodes(proxmox_host).qemu(vmid).config.post(
+        cores=cpu,
+        memory=ram_mb,
+        scsihw='virtio-scsi-pci',
+        net0='virtio,bridge=vmbr0',
+        agent=1
+    )
+
+    # Step 3: Resize disk (optional, only if full clone and supported)
+    try:
+        proxmox.nodes(proxmox_host).qemu(vmid).resize.post(
+            disk='scsi0',
+            size=f'+{disk_gb}G'
+        )
+    except Exception as e:
+        print(f"[Warning] Disk resize failed: {e}")
+
+    return vmid

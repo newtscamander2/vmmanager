@@ -26,6 +26,6 @@ spec:
         - name: PROXMOX_USER
           value: "root@pam"
         - name: PROXMOX_PASSWORD
-          value: "thisisasupersecretpassword"
+          value: "thisisasecret"
         - name: PROXMOX_VERIFY_SSL
           value: "false"

@@ -5,6 +5,10 @@ from .proxmox_utils import get_all_vm_info, get_single_vm_info
 import requests
 import time
 from datetime import datetime, timedelta
+import os
+from django.conf import settings
+import json
+
 
 def view_devices(request):
     try:
@@ -15,6 +19,29 @@ def view_devices(request):
 
     context = {'vms': vms}
     return render(request, 'devices.html', context)
+
+
+def new_device(request):
+    pricing_path = os.path.join(settings.BASE_DIR, 'pricing/pricing.json')
+    with open(pricing_path, 'r') as file:
+        pricing = json.load(file)
+
+    cpu_options = list(pricing['cpu'].keys())
+    ram_options = list(pricing['ram'].keys())
+    disk_options = list(pricing['disk'].keys())
+    availability_options = list(pricing['availability'].keys())
+    software_options = ['Brave', 'Firefox']
+    os_options = ['Ubuntu Linux', 'Kali Linux']
+
+    return render(request, 'new_device.html', {
+        'pricing': pricing,
+        'cpu_options': cpu_options,
+        'ram_options': ram_options,
+        'disk_options': disk_options,
+        'availability_options': availability_options,
+        'software_options': software_options,
+        'os_options': os_options,
+    })
 
 def view_device(request):
     device_id = request.GET.get('device_id')
@@ -124,3 +151,77 @@ def uptime(request):
     query = 'node_time_seconds - node_boot_time_seconds'
     values = query_prometheus_range(query)
     return JsonResponse({"results": [{"values": values}]})
+
+
+
+from django.shortcuts import redirect
+from django.views.decorators.http import require_POST
+from django.contrib import messages
+from .models import Device
+from .proxmox_utils import connect_to_proxmox, clone_vm_from_template
+import logging
+
+@require_POST
+def submit_new_device(request):
+    try:
+        # Extract POST data
+        vm_quantity = int(request.POST.get('vm_quantity', 1))
+        base_name = request.POST.get('vm_name', '').strip()
+        region = request.POST.get('region')
+        os_name = request.POST.get('operating_system')
+        cpu_cores = int(request.POST.get('cpu_cores'))
+        ram_gb = int(request.POST.get('ram_size'))
+        disk_gb = int(request.POST.get('disk_size'))
+        availability = float(request.POST.get('availability_sla'))
+        software = request.POST.getlist('software')
+        connection_type = request.POST.get('connection_type')
+        comment = request.POST.get('user_comment', '')
+        is_locked = request.POST.get('lock_device') == 'on'
+
+        ram_mb = ram_gb/1024
+
+        if not base_name:
+            messages.error(request, "VM name is required.")
+            return redirect('/new_device')
+
+        created_devices = []
+        for i in range(vm_quantity):
+            vm_name = base_name if vm_quantity == 1 else f"{base_name}-{i+1}"
+
+            # Create VM in Proxmox
+            try:
+                vmid = clone_vm_from_template(base_name, cpu=cpu_cores, ram_mb=ram_mb, disk_gb=disk_gb)
+            except Exception as e:
+                logging.exception("Failed to create VM on Proxmox")
+                messages.error(request, f"Failed to create VM {vm_name}: {str(e)}")
+                continue
+
+            # Create corresponding DB object
+            device = Device.objects.create(
+                name=vm_name,
+                region=region,
+                operating_system=os_name,
+                cpu_cores=cpu_cores,
+                ram_gb=ram_gb,
+                disk_gb=disk_gb,
+                availability_sla=availability,
+                software=software,
+                connection_type=connection_type,
+                comment=comment,
+                is_locked=is_locked,
+                proxmox_vmid=vmid,
+            )
+
+            created_devices.append(device)
+
+        if created_devices:
+            messages.success(request, f"Successfully created {len(created_devices)} VM(s).")
+        else:
+            messages.error(request, "No VMs were created.")
+
+        return redirect('/new_device')
+
+    except Exception as e:
+        logging.exception("Unhandled error in submit_new_device")
+        messages.error(request, f"Unexpected error: {e}")
+        return redirect('/new_device')

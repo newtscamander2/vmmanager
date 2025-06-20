@@ -36,11 +36,11 @@ apply-k8s: ## Apply all Kubernetes resources and jobs
 	kubectl apply -f kubernetes/postgres/deployment.yaml
 	kubectl apply -f kubernetes/postgres/service.yaml
 	echo "Waiting for PostgreSQL to be ready..."
-	kubectl wait --for=condition=ready pod -l app=postgres --timeout=20s
+	kubectl wait --for=condition=ready pod -l app=postgres --timeout=10s
 
 	kubectl apply -f kubernetes/django/migration.yaml
 	echo "Waiting for Django migrations job to complete..."
-	kubectl wait --for=condition=complete job/django-migrations --timeout=40s
+	kubectl wait --for=condition=complete job/django-migrations --timeout=10s
 	echo "Migration job logs:"
 	kubectl logs job/django-migrations || true
 	echo "Cleaning up migration job..."

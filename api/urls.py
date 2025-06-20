@@ -14,4 +14,7 @@ urlpatterns = [
     path('api/network-in/', views.network_in),
     path('api/network-out/', views.network_out),
     path('api/uptime/', views.uptime),
+    path('new_device', views.new_device),
+    path("new_device/submit/", views.submit_new_device, name="submit_new_device"),
+
 ]
