@@ -21,11 +21,16 @@ class Device(models.Model):
 from django.db import models
 from django.contrib.auth.models import User
 
+class Organization(models.Model):
+    name = models.CharField(max_length=100, blank=True)
+    organization_created_time = models.DateTimeField(auto_now=False, auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.name}"
 
 class UserProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)
-    team = models.CharField(max_length=100, blank=True)
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, null=True, blank=True)
 
     def __str__(self):
         return f"{self.user.username}'s profile"
-

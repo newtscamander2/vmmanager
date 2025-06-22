@@ -6,6 +6,7 @@ from .models import Device
 class DeviceAdmin(admin.ModelAdmin):
     pass
 
-from .models import UserProfile
+from .models import UserProfile, Organization
 
 admin.site.register(UserProfile)
+admin.site.register(Organization)

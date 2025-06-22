@@ -27,19 +27,27 @@ def signup_user(response):
 
     return render(response, "signup.html", {"form": form})
 
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render, redirect
+from .forms import UserSettingsForm
+from .models import UserProfile
+
 @login_required
 def usersettings(request):
-    user = request.user
-
     if request.method == "POST":
-        form = UserSettingsForm(request.POST, instance=user)
+        form = UserSettingsForm(request.POST, instance=request.user, user=request.user)
         if form.is_valid():
             form.save()
-            return redirect('/usersettings')  # or any page you want after saving
+            organization = form.cleaned_data.get('organization')
+            profile, _ = UserProfile.objects.get_or_create(user=request.user)
+            profile.organization = organization
+            profile.save()
+            return redirect('usersettings')  # or your desired redirect
     else:
-        form = UserSettingsForm(instance=user)
+        form = UserSettingsForm(instance=request.user, user=request.user)
 
-    return render(request, 'usersettings.html', {'form': form})
+    return render(request, "usersettings.html", {"form": form})
+
 
 def login_user(request):
     if request.method == "POST":
