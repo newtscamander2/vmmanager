@@ -5,3 +5,7 @@ from .models import Device
 @admin.register(Device)
 class DeviceAdmin(admin.ModelAdmin):
     pass
+
+from .models import UserProfile
+
+admin.site.register(UserProfile)

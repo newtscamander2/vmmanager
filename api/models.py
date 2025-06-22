@@ -16,3 +16,16 @@ class Device(models.Model):
     proxmox_vmid = models.CharField(max_length=100, unique=True, null=True, blank=True)
     time_purchased = models.DateTimeField(auto_now_add=True, null=True, blank=True)
     last_edited = models.DateTimeField(auto_now=True, null=True, blank=True)
+
+
+from django.db import models
+from django.contrib.auth.models import User
+
+
+class UserProfile(models.Model):
+    user = models.OneToOneField(User, on_delete=models.CASCADE)
+    team = models.CharField(max_length=100, blank=True)
+
+    def __str__(self):
+        return f"{self.user.username}'s profile"
+
