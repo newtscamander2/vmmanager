@@ -3,7 +3,7 @@ PROJECT_NAME := vmmanager
 IMAGE_NAME := your-django-image
 IMAGE_TAG := latest
 
-.PHONY: help build-image docker-env start-minikube apply-k8s reset-k8s rebuild
+.PHONY: help build-image docker-env start-minikube apply-k8s reset-k8s rebuild up
 
 help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -18,7 +18,7 @@ start-minikube: ## Start Minikube VM with custom resources
 	minikube stop || true
 	minikube start --driver=virtualbox --cpus=7 --memory=16000 --disk-size=30g
 
-reset-k8s:
+reset-k8s: ## Delete all Kubernetes resources
 	-files=$$(find kubernetes/ -name '*.yaml' -o -name '*.yml'); \
 	if [ -n "$$files" ]; then \
 	  for file in $$files; do \
@@ -28,9 +28,8 @@ reset-k8s:
 	  echo "No Kubernetes YAML files found to delete."; \
 	fi
 
-
-
 rebuild: reset-k8s build-image apply-k8s ## Clean all and re-apply resources
+
 
 apply-k8s: ## Apply all Kubernetes resources and jobs
 	kubectl apply -f kubernetes/postgres/deployment.yaml
@@ -41,16 +40,13 @@ apply-k8s: ## Apply all Kubernetes resources and jobs
 	kubectl apply -f kubernetes/django/migration.yaml
 	echo "Waiting for Django migrations job to complete..."
 	kubectl wait --for=condition=complete job/django-migrations --timeout=10s
-	echo "Migration job logs:"
 	kubectl logs job/django-migrations || true
-	echo "Cleaning up migration job..."
 	kubectl delete job django-migrations || true
 
 	kubectl apply -f kubernetes/django/createsuperuser.yaml
 	echo "Waiting for Django superuser job to complete..."
-	kubectl wait --for=condition=complete job/django-create-superuser --timeout=20s || true
+	kubectl wait --for=condition=complete job/django-create-superuser --timeout=10s || true
 	kubectl logs job/django-create-superuser || true
-	echo "Cleaning up superuser job..."
 	kubectl delete job django-create-superuser || true
 
 	kubectl apply -f kubernetes/django/deployment.yaml

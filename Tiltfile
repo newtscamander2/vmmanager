@@ -12,8 +12,6 @@ k8s_yaml('kubernetes/prometheus/service.yaml')
 k8s_yaml('kubernetes/grafana/deployment.yaml')
 k8s_yaml('kubernetes/grafana/service.yaml')
 
-# Expose Django app on localhost:8000
-k8s_resource('django-app', port_forwards=8000, links=['http://localhost:8000/view_devices'])
 
-# Build the Django image
+k8s_resource('django-app', port_forwards=8000, links=['http://localhost:8000/view_devices'])
 docker_build('your-django-image', '.')

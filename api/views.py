@@ -8,6 +8,38 @@ from datetime import datetime, timedelta
 import os
 from django.conf import settings
 import json
+from django.shortcuts import render, redirect
+from .forms import SignUpForm, LoginForm
+from django.contrib import messages
+from django.contrib.auth import authenticate, login
+
+def signup_user(response):
+    if response.method == "POST":
+        form = SignUpForm(response.POST)
+
+        if form.is_valid():
+            form.save()
+            return redirect("/login")
+    else:
+        form = SignUpForm()
+
+    return render(response, "signup.html", {"form": form})
+
+def login_user(request):
+    if request.method == "POST":
+        form = LoginForm(request.POST)
+        if form.is_valid():
+            username = form.cleaned_data["username"]
+            password = form.cleaned_data["password"]
+            user = authenticate(request, username=username, password=password)
+            if user is not None:
+                login(request, user)
+                return redirect("/view_devices")
+            else:
+                messages.error(request, "Invalid username or password.")
+    else:
+        form = LoginForm()
+    return render(request, "login.html", {"form": form})
 
 
 def view_devices(request):
