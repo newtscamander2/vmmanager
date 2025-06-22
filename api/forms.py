@@ -20,3 +20,15 @@ class LoginForm(forms.Form):
         label="Password",
         widget=forms.PasswordInput(attrs={"autocomplete": "current-password"})
     )
+
+from django import forms
+from django.contrib.auth.models import User
+
+class UserSettingsForm(forms.ModelForm):
+    class Meta:
+        model = User
+        fields = ['username', 'email']
+        widgets = {
+            'username': forms.TextInput(attrs={'autocomplete': 'username'}),
+            'email': forms.EmailInput(attrs={'autocomplete': 'email'}),
+        }

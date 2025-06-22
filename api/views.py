@@ -12,6 +12,8 @@ from django.shortcuts import render, redirect
 from .forms import SignUpForm, LoginForm
 from django.contrib import messages
 from django.contrib.auth import authenticate, login
+from django.contrib.auth.decorators import login_required
+from .forms import UserSettingsForm
 
 def signup_user(response):
     if response.method == "POST":
@@ -24,6 +26,20 @@ def signup_user(response):
         form = SignUpForm()
 
     return render(response, "signup.html", {"form": form})
+
+@login_required
+def usersettings(request):
+    user = request.user
+
+    if request.method == "POST":
+        form = UserSettingsForm(request.POST, instance=user)
+        if form.is_valid():
+            form.save()
+            return redirect('/usersettings')  # or any page you want after saving
+    else:
+        form = UserSettingsForm(instance=user)
+
+    return render(request, 'usersettings.html', {'form': form})
 
 def login_user(request):
     if request.method == "POST":
