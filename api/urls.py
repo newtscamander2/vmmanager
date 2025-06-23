@@ -35,6 +35,7 @@ urlpatterns = [
     path("signup", views.signup_user, name="signup_user"),
     path("login", views.login_user, name="login_user"),
     path("usersettings", views.usersettings, name="usersettings"),
+    path('prometheus/targets/', views.prometheus_targets),
 
     # Swagger UI:
     re_path(r'^swagger/$', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),

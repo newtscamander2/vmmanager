@@ -15,6 +15,18 @@ from django.contrib.auth import authenticate, login
 from django.contrib.auth.decorators import login_required
 from .forms import UserSettingsForm
 
+
+from django.http import JsonResponse
+from .models import Device
+
+def prometheus_targets(request):
+    targets = [f"{device.nodeexporterip}:9100" for device in Device.objects.exclude(nodeexporterip="")]
+    return JsonResponse([{
+        "targets": targets,
+        "labels": {"job": "devices"}
+    }], safe=False)
+
+
 def signup_user(response):
     if response.method == "POST":
         form = SignUpForm(response.POST)
@@ -66,14 +78,49 @@ def login_user(request):
     return render(request, "login.html", {"form": form})
 
 
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+
+@login_required
 def view_devices(request):
+    user_org = getattr(request.user.userprofile, 'organization', None)
+    if not user_org:
+        devices = []  # Or maybe no devices if no org assigned
+    else:
+        devices = Device.objects.filter(organization=user_org)
+
     try:
-        vms = get_all_vm_info()
+        proxmox_vms = get_all_vm_info()  # Assume returns a list of VM dicts with 'vmid', 'status', 'config'
     except Exception as e:
-        vms = []
+        proxmox_vms = []
         print(f"Error retrieving VMs: {e}")
 
-    context = {'vms': vms}
+    # Create dict for quick lookup by proxmox_vmid (string keys)
+    proxmox_vms_dict = {str(vm['vmid']): vm for vm in proxmox_vms}
+
+    # Enrich each device with Proxmox info or fallback message
+    devices_with_proxmox = []
+    for device in devices:
+        proxmox_data = proxmox_vms_dict.get(str(device.proxmox_vmid))
+        if proxmox_data:
+            status = proxmox_data.get('status', {}).get('status', 'Unknown')
+            memory = proxmox_data.get('config', {}).get('memory', 'Unknown')
+            cores = proxmox_data.get('config', {}).get('cores', 'Unknown')
+        else:
+            status = "has been deleted in proxmox"
+            memory = "-"
+            cores = "-"
+
+        devices_with_proxmox.append({
+            'device': device,
+            'status': status,
+            'memory': memory,
+            'cores': cores,
+        })
+
+    context = {
+        'devices_with_proxmox': devices_with_proxmox,
+    }
     return render(request, 'devices.html', context)
 
 

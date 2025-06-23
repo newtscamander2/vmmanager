@@ -26,7 +26,7 @@ SECRET_KEY = 'django-insecure-n1hq6q0%no#_6)+v+l^d#it4!nfeoy$t4*^%^pmkgig_c*781n
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ["vmmanager.local", "localhost"]
+ALLOWED_HOSTS = ["vmmanager.local", "localhost", "django-service"]
 
 
 CRISPY_TEMPLATE_PACK="bootstrap4"
