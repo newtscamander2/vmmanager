@@ -25,11 +25,6 @@ urlpatterns = [
     path("view_devices", views.view_devices, name="view_devices"),
     path('api/cpu-usage/', views.cpu_usage),
     path('api/ram-usage/', views.ram_usage),
-    path('api/disk-used/', views.disk_used),
-    path('api/disk-free/', views.disk_free),
-    path('api/network-in/', views.network_in),
-    path('api/network-out/', views.network_out),
-    path('api/uptime/', views.uptime),
     
     path('new_device', views.new_device),
     path("new_device/submit/", views.submit_new_device, name="submit_new_device"),

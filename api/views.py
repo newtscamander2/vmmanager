@@ -196,12 +196,9 @@ def vm_get_all_info(request):
         )
     return JsonResponse([vm_info], safe=False)
 
-PROMETHEUS_URL = 'http://192.168.59.158:30090//api/v1/query_range'
+PROMETHEUS_URL = 'http://192.168.59.160:30090//api/v1/query_range'
 
-def query_prometheus_range(device_label, range_seconds):
-    # Create full PromQL query string with label
-    promql = f'avg(rate(node_cpu_seconds_total{{mode="idle",instance="{device_label}:9100"}}[{range_seconds}s]))'
-
+def query_prometheus_range(promql, range_seconds):
     end = int(datetime.utcnow().timestamp())
     start = end - range_seconds
 
@@ -227,13 +224,28 @@ def cpu_usage(request):
 
     try:
         device = Device.objects.get(proxmox_vmid=device_id)
-        values = query_prometheus_range(device.nodeexporterip, range_seconds)
+        promql = f'avg(rate(node_cpu_seconds_total{{mode="idle",instance="{device.nodeexporterip}:9100"}}[{range_seconds}s]))'
+        values = query_prometheus_range(promql, range_seconds)
         return JsonResponse({"results": [{"values": values}]})
     except Device.DoesNotExist:
         return JsonResponse({"error": "Device not found"}, status=404)
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
 
+@require_GET
+def ram_usage(request):
+    device_id = request.GET.get("device_id")
+    range_seconds = int(request.GET.get("range", 300))
+
+    try:
+        device = Device.objects.get(proxmox_vmid=device_id)
+        promql = f'(avg_over_time(node_memory_MemTotal_bytes{{instance="{device.nodeexporterip}:9100"}}[{range_seconds}s]) - avg_over_time(node_memory_MemAvailable_bytes{{instance="{device.nodeexporterip}:9100"}}[{range_seconds}s])) / 1073741824'
+        values = query_prometheus_range(promql, range_seconds)
+        return JsonResponse({"results": [{"values": values}]})
+    except Device.DoesNotExist:
+        return JsonResponse({"error": "Device not found"}, status=404)
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=500)
 
 
 @require_POST
