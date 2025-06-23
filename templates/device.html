@@ -2,7 +2,6 @@
 
 {% block content %}
 
-
 <!DOCTYPE html>
 <html lang="en" >
 <head>
@@ -30,6 +29,16 @@
         <p><strong>Node:</strong> {{ vm.node }}</p>
         <p><strong>VMID:</strong> {{ vm.vmid }}</p>
         <p><strong>Name:</strong> {{ vm.config.name }}</p>
+      </div>
+
+      <div class="bg-white rounded-lg shadow-md p-3 mb-4 text-sm">
+        <h2 class="text-lg font-semibold mb-2">Device Info (DB)</h2>
+        <p><strong>Name:</strong> {{ device.name }}</p>
+        <p><strong>IP:</strong> {{ device.ip }}</p>
+        <p><strong>Organization:</strong> {{ device.organization.name }}</p>
+        <p><strong>Description:</strong> {{ device.description }}</p>
+        <p><strong>Location:</strong> {{ device.location }}</p>
+        <p><strong>Node Exporter IP:</strong> {{ device.nodeexporterip }}</p>
       </div>
 
       <!-- Config -->
@@ -89,13 +98,6 @@
         </h2>
 
         <canvas id="cpuChart" class="mb-6" height="150"></canvas>
-        <canvas id="ramChart" class="mb-6" height="150"></canvas>
-        <canvas id="diskChart" class="mb-6" height="150"></canvas>
-
-        <div class="mb-4">
-          <canvas id="uptimeChart" height="100"></canvas>
-          <p id="uptimeReadable" class="mt-1 text-center text-gray-700 font-medium"></p>
-        </div>
       </div>
     {% else %}
       <p class="text-red-500">No device information available.</p>
@@ -113,15 +115,18 @@
         case '1h': return 3600;
         case '12h': return 43200;
         case '24h': return 86400;
-        case '30d': return 2592000;
-        case '90d': return 7776000;
         default: return 300;
       }
     }
 
+    // Pass deviceId to fetchPrometheusData
+    const deviceId = "{{ device.proxmox_vmid }}";  // or use device.id depending on your model
+
+    console.log("The device ID is:")
+    console.log(deviceId)
+
     async function fetchPrometheusData(apiUrl, rangeSeconds) {
-      // Append range param to API call, e.g. ?range=300
-      const url = `${apiUrl}?range=${rangeSeconds}`;
+      const url = `${apiUrl}?range=${rangeSeconds}&device_id=${deviceId}`;
       try {
         const response = await fetch(url);
         if (!response.ok) throw new Error(`Failed fetching ${url}`);
@@ -140,7 +145,7 @@
       return { labels, dataPoints };
     }
 
-    let cpuChart, ramChart, diskChart, uptimeChart;
+    let cpuChart;
 
     async function renderCpuChart(rangeSeconds) {
       const values = await fetchPrometheusData('/api/cpu-usage/', rangeSeconds);
@@ -172,157 +177,21 @@
       });
     }
 
-    async function renderRamChart(rangeSeconds) {
-      const values = await fetchPrometheusData('/api/ram-usage/', rangeSeconds);
-      const { labels, dataPoints } = processValues(values);
-
-      if (ramChart) ramChart.destroy();
-
-      const ctx = document.getElementById('ramChart').getContext('2d');
-      ramChart = new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels,
-          datasets: [{
-            label: 'RAM Usage (%)',
-            data: dataPoints,
-            borderColor: 'rgba(255, 99, 132, 1)',
-            backgroundColor: 'rgba(255, 99, 132, 0.2)',
-            fill: true,
-            tension: 0.2
-          }]
-        },
-        options: {
-          scales: {
-            y: { beginAtZero: true, max: 100 }
-          },
-          plugins: { legend: { labels: { font: { size: 12 } } } }
-        }
-      });
-    }
-
-    async function renderDiskChart(rangeSeconds) {
-      const valuesUsed = await fetchPrometheusData('/api/disk-used/', rangeSeconds);
-      const valuesFree = await fetchPrometheusData('/api/disk-free/', rangeSeconds);
-      if (valuesUsed.length === 0 || valuesFree.length === 0) return;
-
-      const labels = valuesUsed.map(v => new Date(v[0] * 1000).toLocaleTimeString());
-      const dataUsed = valuesUsed.map(v => parseFloat(v[1]));
-      const dataFree = valuesFree.map(v => parseFloat(v[1]));
-
-      if (diskChart) diskChart.destroy();
-
-      const ctx = document.getElementById('diskChart').getContext('2d');
-      diskChart = new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels,
-          datasets: [
-            {
-              label: 'Disk Used (GB)',
-              data: dataUsed,
-              borderColor: 'rgba(255, 159, 64, 1)',
-              backgroundColor: 'rgba(255, 159, 64, 0.2)',
-              fill: true,
-              tension: 0.2
-            },
-            {
-              label: 'Disk Free (GB)',
-              data: dataFree,
-              borderColor: 'rgba(54, 162, 235, 1)',
-              backgroundColor: 'rgba(54, 162, 235, 0.2)',
-              fill: true,
-              tension: 0.2
-            }
-          ]
-        },
-        options: {
-          scales: {
-            y: { beginAtZero: true }
-          },
-          plugins: { legend: { labels: { font: { size: 12 } } } }
-        }
-      });
-    }
-
-    // Convert seconds uptime to human readable string
-    function formatUptime(seconds) {
-      if (seconds < 60) return `${seconds.toFixed(0)} seconds`;
-      if (seconds < 3600) return `${(seconds / 60).toFixed(1)} minutes`;
-      if (seconds < 86400) return `${(seconds / 3600).toFixed(2)} hours`;
-      return `${(seconds / 86400).toFixed(2)} days`;
-    }
-
-    async function renderUptimeChart() {
-      // For uptime we will show last datapoint only, as uptime is cumulative.
-      // Fetch longer range for better context, say 30 days:
-      const values = await fetchPrometheusData('/api/uptime/', 2592000); // 30 days
-      if (values.length === 0) return;
-
-      // Use just timestamps and uptime seconds:
-      const labels = values.map(v => new Date(v[0] * 1000).toLocaleDateString());
-      const dataPoints = values.map(v => parseFloat(v[1]));
-
-      if (uptimeChart) uptimeChart.destroy();
-
-      const ctx = document.getElementById('uptimeChart').getContext('2d');
-      uptimeChart = new Chart(ctx, {
-        type: 'bar',
-        data: {
-          labels,
-          datasets: [{
-            label: 'Uptime (seconds)',
-            data: dataPoints,
-            backgroundColor: 'rgba(0, 123, 255, 0.7)'
-          }]
-        },
-        options: {
-          scales: {
-            y: {
-              beginAtZero: true,
-              ticks: {
-                callback: function(value) {
-                  return formatUptime(value);
-                }
-              }
-            }
-          },
-          plugins: {
-            legend: { labels: { font: { size: 12 } } },
-            tooltip: {
-              callbacks: {
-                label: ctx => formatUptime(ctx.parsed.y)
-              }
-            }
-          }
-        }
-      });
-
-      // Show last uptime below chart
-      const lastUptime = dataPoints[dataPoints.length - 1];
-      document.getElementById('uptimeReadable').textContent = `Latest uptime: ${formatUptime(lastUptime)}`;
-    }
-
     async function updateCharts() {
       const selectedRange = timeRangeSelect.value;
       const seconds = timeRangeToSeconds(selectedRange);
-
-      await Promise.all([
-        renderCpuChart(seconds),
-        renderRamChart(seconds),
-        renderDiskChart(seconds)
-      ]);
+      await renderCpuChart(seconds);
     }
 
     // Initial load
     updateCharts();
-    renderUptimeChart();
 
     // Update on dropdown change
     timeRangeSelect.addEventListener('change', updateCharts);
   </script>
 </body>
 </html>
+
 
 
 

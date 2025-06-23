@@ -14,8 +14,18 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login
 from django.contrib.auth.decorators import login_required
 from .forms import UserSettingsForm
-
-
+from datetime import datetime, timedelta
+import requests
+from django.http import JsonResponse
+from django.views.decorators.http import require_GET
+from django.shortcuts import get_object_or_404
+from .models import Device
+from django.shortcuts import redirect
+from django.views.decorators.http import require_POST
+from django.contrib import messages
+from .models import Device
+from .proxmox_utils import connect_to_proxmox, clone_vm_from_template
+import logging
 from django.http import JsonResponse
 from .models import Device
 
@@ -146,17 +156,24 @@ def new_device(request):
         'os_options': os_options,
     })
 
+from django.shortcuts import get_object_or_404
+
 def view_device(request):
     device_id = request.GET.get('device_id')
-    node_name = request.GET.get('node_name')
+
+    # Get Device object or 404 if not found
+    device = get_object_or_404(Device, proxmox_vmid=device_id)
 
     try:
-        vm = get_single_vm_info(device_id, node_name)
+        vm = get_single_vm_info(device.proxmox_vmid, "vbox")
     except Exception as e:
         vm = {"error": str(e)}
         print(f"Error retrieving VM info: {e}")
 
-    context = {'vm': vm}
+    context = {
+        'vm': vm,
+        'device': device,
+    }
     return render(request, 'device.html', context)
 
 def vms_get_all_info(request):
@@ -179,24 +196,25 @@ def vm_get_all_info(request):
         )
     return JsonResponse([vm_info], safe=False)
 
-PROMETHEUS_URL = 'http://192.168.59.131:30090/api/v1/query_range'  # your Prometheus server URL
+PROMETHEUS_URL = 'http://192.168.59.158:30090//api/v1/query_range'
 
-import requests
-from django.http import JsonResponse
-from django.views.decorators.http import require_GET
+def query_prometheus_range(device_label, range_seconds):
+    # Create full PromQL query string with label
+    promql = f'avg(rate(node_cpu_seconds_total{{mode="idle",instance="{device_label}:9100"}}[{range_seconds}s]))'
 
-# Utility function to query Prometheus with a range query (last 5 minutes, 15s step)
-def query_prometheus_range(query):
     end = int(datetime.utcnow().timestamp())
-    start = int((datetime.utcnow() - timedelta(minutes=5)).timestamp())
+    start = end - range_seconds
+
     params = {
-        "query": query,
+        "query": promql,
         "start": start,
         "end": end,
         "step": "15s"
     }
+
     response = requests.get(PROMETHEUS_URL, params=params)
-    response.raise_for_status()
+    response.raise_for_status()  # Will throw HTTPError if status != 200
+
     data = response.json()
     if data["status"] == "success" and data["data"]["result"]:
         return data["data"]["result"][0]["values"]
@@ -204,65 +222,19 @@ def query_prometheus_range(query):
 
 @require_GET
 def cpu_usage(request):
-    # Example metric: node_cpu_seconds_total with mode="idle" -> we invert idle to get usage
-    # Prometheus query to get CPU idle ratio averaged over all CPUs
-    query = '1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m]))'
-    values = query_prometheus_range(query)
-    return JsonResponse({"results": [{"values": values}]})
+    device_id = request.GET.get("device_id")
+    range_seconds = int(request.GET.get("range", 300))
 
-@require_GET
-def ram_usage(request):
-    # Calculate RAM usage percentage: (total - free - buffers - cached) / total
-    query = '1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)'
-    values = query_prometheus_range(query)
-    return JsonResponse({"results": [{"values": values}]})
-
-@require_GET
-def disk_used(request):
-    # Disk used bytes, e.g. node_filesystem_size_bytes - node_filesystem_free_bytes for root mount point
-    query = 'node_filesystem_size_bytes{mountpoint="/"} - node_filesystem_free_bytes{mountpoint="/"}'
-    values = query_prometheus_range(query)
-    # Convert bytes to GB
-    values_gb = [[ts, str(float(val)/1e9)] for ts, val in values]
-    return JsonResponse({"results": [{"values": values_gb}]})
-
-@require_GET
-def disk_free(request):
-    query = 'node_filesystem_free_bytes{mountpoint="/"}'
-    values = query_prometheus_range(query)
-    # Convert bytes to GB
-    values_gb = [[ts, str(float(val)/1e9)] for ts, val in values]
-    return JsonResponse({"results": [{"values": values_gb}]})
-
-@require_GET
-def network_in(request):
-    # Rate of bytes received on interface (e.g., eth0)
-    query = 'rate(node_network_receive_bytes_total{device="eth0"}[5m])'
-    values = query_prometheus_range(query)
-    return JsonResponse({"results": [{"values": values}]})
-
-@require_GET
-def network_out(request):
-    # Rate of bytes transmitted on interface
-    query = 'rate(node_network_transmit_bytes_total{device="eth0"}[5m])'
-    values = query_prometheus_range(query)
-    return JsonResponse({"results": [{"values": values}]})
-
-@require_GET
-def uptime(request):
-    # node_time_seconds - node_boot_time_seconds gives uptime in seconds
-    query = 'node_time_seconds - node_boot_time_seconds'
-    values = query_prometheus_range(query)
-    return JsonResponse({"results": [{"values": values}]})
+    try:
+        device = Device.objects.get(proxmox_vmid=device_id)
+        values = query_prometheus_range(device.nodeexporterip, range_seconds)
+        return JsonResponse({"results": [{"values": values}]})
+    except Device.DoesNotExist:
+        return JsonResponse({"error": "Device not found"}, status=404)
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=500)
 
 
-
-from django.shortcuts import redirect
-from django.views.decorators.http import require_POST
-from django.contrib import messages
-from .models import Device
-from .proxmox_utils import connect_to_proxmox, clone_vm_from_template
-import logging
 
 @require_POST
 def submit_new_device(request):
