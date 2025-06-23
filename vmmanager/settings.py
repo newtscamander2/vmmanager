@@ -29,6 +29,9 @@ DEBUG = True
 ALLOWED_HOSTS = ["vmmanager.local", "localhost"]
 
 
+CRISPY_TEMPLATE_PACK="bootstrap4"
+CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap4"
+
 # Application definition
 
 INSTALLED_APPS = [
@@ -40,6 +43,9 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'api',
     'compressor',
+    "crispy_forms",
+    "crispy_bootstrap4",
+    'drf_yasg',
 ]
 
 MIDDLEWARE = [
@@ -78,6 +84,7 @@ WSGI_APPLICATION = 'vmmanager.wsgi.application'
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
 import os
+import dj_database_url
 
 DATABASES = {
     'default': {
@@ -89,6 +96,8 @@ DATABASES = {
         'PORT': '5432',
     }
 }
+
+
 
 
 
@@ -137,4 +146,11 @@ COMPRESS_ROOT = BASE_DIR / 'static'
 
 COMPRESS_ENABLED = True
 
-STATICFILES_FINDERS = ('compressor.finders.CompressorFinder',)
+STATICFILES_FINDERS = (
+    'django.contrib.staticfiles.finders.FileSystemFinder',
+    'django.contrib.staticfiles.finders.AppDirectoriesFinder',
+    'compressor.finders.CompressorFinder',
+)
+
+LOGIN_URL = '/login/'
+LOGIN_REDIRECT_URL = '/view_devices/'

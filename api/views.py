@@ -1,146 +1,283 @@
-from django.http import JsonResponse
-from proxmoxer import ProxmoxAPI
-from proxmoxer.core import ResourceException
-from dotenv import load_dotenv
-import os
 from django.shortcuts import render
+from django.http import JsonResponse
+from proxmoxer.core import ResourceException
+from .proxmox_utils import get_all_vm_info, get_single_vm_info
 import requests
+import time
+from datetime import datetime, timedelta
+import os
+from django.conf import settings
+import json
+from django.shortcuts import render, redirect
+from .forms import SignUpForm, LoginForm
+from django.contrib import messages
+from django.contrib.auth import authenticate, login
+from django.contrib.auth.decorators import login_required
+from .forms import UserSettingsForm
+
+def signup_user(response):
+    if response.method == "POST":
+        form = SignUpForm(response.POST)
+
+        if form.is_valid():
+            form.save()
+            return redirect("/login")
+    else:
+        form = SignUpForm()
+
+    return render(response, "signup.html", {"form": form})
+
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render, redirect
+from .forms import UserSettingsForm
+from .models import UserProfile
+
+@login_required
+def usersettings(request):
+    if request.method == "POST":
+        form = UserSettingsForm(request.POST, instance=request.user, user=request.user)
+        if form.is_valid():
+            form.save()
+            organization = form.cleaned_data.get('organization')
+            profile, _ = UserProfile.objects.get_or_create(user=request.user)
+            profile.organization = organization
+            profile.save()
+            return redirect('usersettings')  # or your desired redirect
+    else:
+        form = UserSettingsForm(instance=request.user, user=request.user)
+
+    return render(request, "usersettings.html", {"form": form})
+
+
+def login_user(request):
+    if request.method == "POST":
+        form = LoginForm(request.POST)
+        if form.is_valid():
+            username = form.cleaned_data["username"]
+            password = form.cleaned_data["password"]
+            user = authenticate(request, username=username, password=password)
+            if user is not None:
+                login(request, user)
+                return redirect("/view_devices")
+            else:
+                messages.error(request, "Invalid username or password.")
+    else:
+        form = LoginForm()
+    return render(request, "login.html", {"form": form})
+
 
 def view_devices(request):
     try:
-        response = requests.get('http://localhost:8000/api/vms/get_all_info')
-        response.raise_for_status()  # Raises an HTTPError for bad responses
-        vms = response.json()
-    except requests.exceptions.RequestException as e:
-        # Handle potential errors, such as logging them or providing a user-friendly message
+        vms = get_all_vm_info()
+    except Exception as e:
         vms = []
-        print(f"An error occurred: {e}")
+        print(f"Error retrieving VMs: {e}")
 
-    # Ensure context is a dictionary
     context = {'vms': vms}
     return render(request, 'devices.html', context)
 
+
+def new_device(request):
+    pricing_path = os.path.join(settings.BASE_DIR, 'pricing/pricing.json')
+    with open(pricing_path, 'r') as file:
+        pricing = json.load(file)
+
+    cpu_options = list(pricing['cpu'].keys())
+    ram_options = list(pricing['ram'].keys())
+    disk_options = list(pricing['disk'].keys())
+    availability_options = list(pricing['availability'].keys())
+    software_options = ['Brave', 'Firefox']
+    os_options = ['Ubuntu Linux', 'Kali Linux']
+
+    return render(request, 'new_device.html', {
+        'pricing': pricing,
+        'cpu_options': cpu_options,
+        'ram_options': ram_options,
+        'disk_options': disk_options,
+        'availability_options': availability_options,
+        'software_options': software_options,
+        'os_options': os_options,
+    })
 
 def view_device(request):
     device_id = request.GET.get('device_id')
     node_name = request.GET.get('node_name')
 
     try:
-        response = requests.get(f'http://vmmanager.local/api/vm/get_all_info?device_id={device_id}&node_name={node_name}')
-        response.raise_for_status()  # Raises an HTTPError for bad responses
-        vm = response.json()
-    except requests.exceptions.RequestException as e:
-        # Handle potential errors, such as logging them or providing a user-friendly message
-        vm = ["Could not get VM"]
-        print(f"An error occurred: {e}")
+        vm = get_single_vm_info(device_id, node_name)
+    except Exception as e:
+        vm = {"error": str(e)}
+        print(f"Error retrieving VM info: {e}")
 
-    # Ensure context is a dictionary
     context = {'vm': vm}
-
-    print(f"The context is: {context=}")
     return render(request, 'device.html', context)
 
-
-
 def vms_get_all_info(request):
-    load_dotenv()
-    proxmox_host = os.getenv("PROXMOX_HOST")
-    user = os.getenv("PROXMOX_USER")
-    password = os.getenv("PROXMOX_PASSWORD")
-    verify_ssl = os.getenv("PROXMOX_VERIFY_SSL", "true").lower() in ("true")
-
-
-    def get_all_vm_info(proxmox):
-        # Retrieve all nodes
-        nodes = proxmox.nodes.get()
-        vm_info = []
-
-        for node in nodes:
-            node_name = node['node']
-
-            # Retrieve all VMs on the current node
-            vms = proxmox.nodes(node_name).qemu.get()
-
-            for vm in vms:
-                device_id = vm['vmid']
-                # Retrieve detailed configuration about the current VM
-                vm_config = proxmox.nodes(node_name).qemu(device_id).config.get()
-                # Retrieve detailed status about the current VM
-                vm_status = proxmox.nodes(node_name).qemu(device_id).status.current.get()
-                # Retrieve agent information to get IP addresses
-                vm_agent = None
-                try:
-                    vm_agent = proxmox.nodes(node_name).qemu(device_id).agent.get('network-get-interfaces')
-                except ResourceException as e:
-                    print(f"Warning: Could not retrieve agent information for VM {device_id} on node {node_name}: {e}")
-
-                vm_disks = proxmox.nodes(node_name).qemu(device_id).config.get()
-                vm_snapshots = proxmox.nodes(node_name).qemu(device_id).snapshot.get()
-
-                vm_info.append({
-                    'node': node_name,
-                    'vmid': device_id,
-                    'config': vm_config,
-                    'status': vm_status,
-                    'agent': vm_agent,
-                    'disks': vm_disks,
-                    'snapshots': vm_snapshots
-                })
-
-        return vm_info
-
-    # Connect to the Proxmox host
-    proxmox = ProxmoxAPI(proxmox_host, user=user, password=password, verify_ssl=verify_ssl)
-
-    # Get all VM information
-    vms_info = get_all_vm_info(proxmox)
-
-    # Close the connection
-    proxmox.logout()
-
-    # Return all VM information as a JSON response
+    try:
+        vms_info = get_all_vm_info()
+    except Exception as e:
+        return JsonResponse({'error': str(e)}, status=500)
     return JsonResponse(vms_info, safe=False)
 
 def vm_get_all_info(request):
-    load_dotenv()
-    proxmox_host = os.getenv("PROXMOX_HOST")
-    user = os.getenv("PROXMOX_USER")
-    password = os.getenv("PROXMOX_PASSWORD")
-    verify_ssl = os.getenv("PROXMOX_VERIFY_SSL", "true").lower() in ("true")
-
     device_id = request.GET.get('device_id')
     node_name = request.GET.get('node_name')
-
-    # Connect to the Proxmox host
-    proxmox = ProxmoxAPI(proxmox_host, user=user, password=password, verify_ssl=verify_ssl)
-
     try:
-        # Retrieve detailed configuration about the current VM
-        vm_config = proxmox.nodes(node_name).qemu(device_id).config.get()
-        # Retrieve detailed status about the current VM
-        vm_status = proxmox.nodes(node_name).qemu(device_id).status.current.get()
-        # Retrieve agent information to get IP addresses
-        vm_agent = None
-        try:
-            vm_agent = proxmox.nodes(node_name).qemu(device_id).agent.get('network-get-interfaces')
-        except ResourceException as e:
-            print(f"Warning: Could not retrieve agent information for VM {device_id} on node {node_name}: {e}")
-
-        vm_disks = proxmox.nodes(node_name).qemu(device_id).config.get()
-        vm_snapshots = proxmox.nodes(node_name).qemu(device_id).snapshot.get()
+        vm_info = get_single_vm_info(device_id, node_name)
     except ResourceException:
-        return JsonResponse(f"The VM with the device_id {device_id} at the node_name (Proxmox host) {node_name} does not exist", safe=False)
+        return JsonResponse(
+            f"The VM with the device_id {device_id} at the node_name (Proxmox host) {node_name} does not exist",
+            safe=False,
+            status=404
+        )
+    return JsonResponse([vm_info], safe=False)
 
-    vm_info = []
+PROMETHEUS_URL = 'http://192.168.59.131:30090/api/v1/query_range'  # your Prometheus server URL
 
-    vm_info.append({
-        'node': node_name,
-        'vmid': device_id,
-        'config': vm_config,
-        'status': vm_status,
-        'agent': vm_agent,
-        'disks': vm_disks,
-        'snapshots': vm_snapshots
-    })
+import requests
+from django.http import JsonResponse
+from django.views.decorators.http import require_GET
 
-    return JsonResponse(vm_info, safe=False)
+# Utility function to query Prometheus with a range query (last 5 minutes, 15s step)
+def query_prometheus_range(query):
+    end = int(datetime.utcnow().timestamp())
+    start = int((datetime.utcnow() - timedelta(minutes=5)).timestamp())
+    params = {
+        "query": query,
+        "start": start,
+        "end": end,
+        "step": "15s"
+    }
+    response = requests.get(PROMETHEUS_URL, params=params)
+    response.raise_for_status()
+    data = response.json()
+    if data["status"] == "success" and data["data"]["result"]:
+        return data["data"]["result"][0]["values"]
+    return []
+
+@require_GET
+def cpu_usage(request):
+    # Example metric: node_cpu_seconds_total with mode="idle" -> we invert idle to get usage
+    # Prometheus query to get CPU idle ratio averaged over all CPUs
+    query = '1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m]))'
+    values = query_prometheus_range(query)
+    return JsonResponse({"results": [{"values": values}]})
+
+@require_GET
+def ram_usage(request):
+    # Calculate RAM usage percentage: (total - free - buffers - cached) / total
+    query = '1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)'
+    values = query_prometheus_range(query)
+    return JsonResponse({"results": [{"values": values}]})
+
+@require_GET
+def disk_used(request):
+    # Disk used bytes, e.g. node_filesystem_size_bytes - node_filesystem_free_bytes for root mount point
+    query = 'node_filesystem_size_bytes{mountpoint="/"} - node_filesystem_free_bytes{mountpoint="/"}'
+    values = query_prometheus_range(query)
+    # Convert bytes to GB
+    values_gb = [[ts, str(float(val)/1e9)] for ts, val in values]
+    return JsonResponse({"results": [{"values": values_gb}]})
+
+@require_GET
+def disk_free(request):
+    query = 'node_filesystem_free_bytes{mountpoint="/"}'
+    values = query_prometheus_range(query)
+    # Convert bytes to GB
+    values_gb = [[ts, str(float(val)/1e9)] for ts, val in values]
+    return JsonResponse({"results": [{"values": values_gb}]})
+
+@require_GET
+def network_in(request):
+    # Rate of bytes received on interface (e.g., eth0)
+    query = 'rate(node_network_receive_bytes_total{device="eth0"}[5m])'
+    values = query_prometheus_range(query)
+    return JsonResponse({"results": [{"values": values}]})
+
+@require_GET
+def network_out(request):
+    # Rate of bytes transmitted on interface
+    query = 'rate(node_network_transmit_bytes_total{device="eth0"}[5m])'
+    values = query_prometheus_range(query)
+    return JsonResponse({"results": [{"values": values}]})
+
+@require_GET
+def uptime(request):
+    # node_time_seconds - node_boot_time_seconds gives uptime in seconds
+    query = 'node_time_seconds - node_boot_time_seconds'
+    values = query_prometheus_range(query)
+    return JsonResponse({"results": [{"values": values}]})
+
+
+
+from django.shortcuts import redirect
+from django.views.decorators.http import require_POST
+from django.contrib import messages
+from .models import Device
+from .proxmox_utils import connect_to_proxmox, clone_vm_from_template
+import logging
+
+@require_POST
+def submit_new_device(request):
+    try:
+        # Extract POST data
+        vm_quantity = int(request.POST.get('vm_quantity', 1))
+        base_name = request.POST.get('vm_name', '').strip()
+        region = request.POST.get('region')
+        os_name = request.POST.get('operating_system')
+        cpu_cores = int(request.POST.get('cpu_cores'))
+        ram_gb = int(request.POST.get('ram_size'))
+        disk_gb = int(request.POST.get('disk_size'))
+        availability = float(request.POST.get('availability_sla'))
+        software = request.POST.getlist('software')
+        connection_type = request.POST.get('connection_type')
+        comment = request.POST.get('user_comment', '')
+        is_locked = request.POST.get('lock_device') == 'on'
+
+        ram_mb = ram_gb/1024
+
+        if not base_name:
+            messages.error(request, "VM name is required.")
+            return redirect('/new_device')
+
+        created_devices = []
+        for i in range(vm_quantity):
+            vm_name = base_name if vm_quantity == 1 else f"{base_name}-{i+1}"
+
+            # Create VM in Proxmox
+            try:
+                vmid = clone_vm_from_template(base_name, cpu=cpu_cores, ram_mb=ram_mb, disk_gb=disk_gb)
+            except Exception as e:
+                logging.exception("Failed to create VM on Proxmox")
+                messages.error(request, f"Failed to create VM {vm_name}: {str(e)}")
+                continue
+
+            # Create corresponding DB object
+            device = Device.objects.create(
+                name=vm_name,
+                region=region,
+                operating_system=os_name,
+                cpu_cores=cpu_cores,
+                ram_gb=ram_gb,
+                disk_gb=disk_gb,
+                availability_sla=availability,
+                software=software,
+                connection_type=connection_type,
+                comment=comment,
+                is_locked=is_locked,
+                proxmox_vmid=vmid,
+            )
+
+            created_devices.append(device)
+
+        if created_devices:
+            messages.success(request, f"Successfully created {len(created_devices)} VM(s).")
+        else:
+            messages.error(request, "No VMs were created.")
+
+        return redirect('/new_device')
+
+    except Exception as e:
+        logging.exception("Unhandled error in submit_new_device")
+        messages.error(request, f"Unexpected error: {e}")
+        return redirect('/new_device')

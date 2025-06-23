@@ -21,3 +21,11 @@ spec:
         env:
         - name: DATABASE_URL
           value: "postgres://postgres:postgres@postgres-service:5432/postgres"
+        - name: PROXMOX_HOST
+          value: "192.168.0.76"
+        - name: PROXMOX_USER
+          value: "root@pam"
+        - name: PROXMOX_PASSWORD
+          value: "thisisasecret"
+        - name: PROXMOX_VERIFY_SSL
+          value: "false"

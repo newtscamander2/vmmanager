@@ -1,0 +1,18 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: django-create-superuser
+spec:
+  template:
+    spec:
+      containers:
+      - name: create-superuser
+        image: your-django-image:latest
+        imagePullPolicy: Never
+        command: ["uv", "run", "manage.py", "shell", "-c"]
+        args:
+          - "from django.contrib.auth import get_user_model; User = get_user_model(); User.objects.filter(username='admin').exists() or User.objects.create_superuser('admin', 'admin@example.com', 'adminpass')"
+        env:
+        - name: DJANGO_SETTINGS_MODULE
+          value: "vmmanager.settings"
+      restartPolicy: OnFailure

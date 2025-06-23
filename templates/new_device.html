@@ -1,0 +1,172 @@
+{% extends "_base.html" %}
+
+{% block content %}
+
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Create Virtual Machines</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 text-gray-900 min-h-screen">
+  <form method="POST" action="{% url 'submit_new_device' %}" class="w-full max-w-3xl mx-auto py-8 px-4">
+    <h1 class="text-4xl font-bold mb-6 text-center text-blue-700">Create Virtual Machines</h1>
+
+    {% csrf_token %}
+
+    <!-- Number of VMs -->
+    <div class="mb-4">
+      <label for="vm_quantity" class="block font-semibold mb-1">Number of VMs</label>
+      <input type="number" id="vm_quantity" name="vm_quantity" min="1" value="1"
+             class="w-full border rounded px-3 py-2" oninput="calculatePrice()" />
+    </div>
+
+    <!-- VM Name -->
+    <div class="mb-4">
+      <label for="vm_name" class="block font-semibold mb-1">VM Name</label>
+      <input id="vm_name" name="vm_name" type="text" required placeholder="Enter VM name"
+             class="w-full border rounded px-3 py-2" />
+    </div>
+
+    <!-- Region (Free) -->
+    <div class="mb-4">
+      <label for="region" class="block font-semibold mb-1">Region (Free)</label>
+      <select id="region" name="region" required class="w-full border rounded px-3 py-2">
+        <option value="EU">Europe</option>
+        <option value="US">US East</option>
+      </select>
+    </div>
+
+    <!-- Operating System -->
+    <div class="mb-4">
+      <label for="operating_system" class="block font-semibold mb-1">Operating System</label>
+      <select id="operating_system" name="operating_system" required class="w-full border rounded px-3 py-2">
+        {% for os in os_options %}
+          <option value="{{ os }}">{{ os }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- CPU Cores -->
+    <div class="mb-4">
+      <label for="cpu_cores" class="block font-semibold mb-1">CPU Cores</label>
+      <select id="cpu_cores" name="cpu_cores" required class="w-full border rounded px-3 py-2" onchange="calculatePrice()">
+        {% for core_count, price in pricing.cpu.items %}
+          <option value="{{ core_count }}">{{ core_count }} Core{{ core_count|floatformat:0|pluralize }} — ${{ price }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- RAM -->
+    <div class="mb-4">
+      <label for="ram_size" class="block font-semibold mb-1">RAM (GB)</label>
+      <select id="ram_size" name="ram_size" required class="w-full border rounded px-3 py-2" onchange="calculatePrice()">
+        {% for ram_amount, price in pricing.ram.items %}
+          <option value="{{ ram_amount }}">{{ ram_amount }} GB — ${{ price }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- Disk -->
+    <div class="mb-4">
+      <label for="disk_size" class="block font-semibold mb-1">Disk Size (GB)</label>
+      <select id="disk_size" name="disk_size" required class="w-full border rounded px-3 py-2" onchange="calculatePrice()">
+        {% for disk_amount, price in pricing.disk.items %}
+          <option value="{{ disk_amount }}">{{ disk_amount }} GB — ${{ price }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- Availability -->
+    <div class="mb-4">
+      <label for="availability_sla" class="block font-semibold mb-1">Availability SLA</label>
+      <select id="availability_sla" name="availability_sla" required class="w-full border rounded px-3 py-2" onchange="calculatePrice()">
+        {% for sla_level, price in pricing.availability.items %}
+          <option value="{{ sla_level }}">{{ sla_level }}% — ${{ price }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <!-- Software -->
+    <div class="mb-4">
+      <label class="block font-semibold mb-1">Install Optional Software (Free via Ansible)</label>
+      <div class="grid grid-cols-2 gap-2 border rounded p-3 bg-white shadow-sm">
+        {% for software in software_options %}
+          <label class="inline-flex items-center">
+            <input type="checkbox" name="software" value="{{ software }}" class="form-checkbox" />
+            <span class="ml-2">{{ software }}</span>
+          </label>
+        {% endfor %}
+      </div>
+    </div>
+
+    <!-- Connection Type -->
+    <div class="mb-4">
+      <label for="connection_type" class="block font-semibold mb-1">Connection Type</label>
+      <select id="connection_type" name="connection_type" required class="w-full border rounded px-3 py-2">
+        <option value="ssh">SSH</option>
+        <option value="rdp">RDP</option>
+      </select>
+    </div>
+
+    <!-- Optional Comment -->
+    <div class="mb-4">
+      <label for="user_comment" class="block font-semibold mb-1">Comment (Optional)</label>
+      <textarea id="user_comment" name="user_comment" rows="3" placeholder="Optional comment"
+                class="w-full border rounded px-3 py-2"></textarea>
+    </div>
+
+    <!-- Lock Device -->
+    <div class="mb-4 flex items-center">
+      <input id="lock_device" name="lock_device" type="checkbox" class="form-checkbox" />
+      <label for="lock_device" class="ml-2 font-semibold">Lock device</label>
+    </div>
+
+    <!-- Estimated Price -->
+    <div class="mb-6 p-4 rounded bg-blue-50 border border-blue-200 shadow-inner">
+      <p class="text-xl font-semibold">Estimated Price:</p>
+      <p class="text-2xl text-blue-700 font-bold mt-1" id="price_display">$0.00</p>
+    </div>
+
+    <!-- Submit -->
+    <button type="submit"
+            class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg transition duration-300">
+      Launch Virtual Machines
+    </button>
+  </form>
+
+  <!-- JavaScript for Price Calculation -->
+  <script>
+    const pricingData = {{ pricing|safe }};
+
+    function calculatePrice() {
+      const quantity = parseInt(document.getElementById('vm_quantity').value) || 1;
+      const cpu = document.getElementById('cpu_cores').value;
+      const ram = document.getElementById('ram_size').value;
+      const disk = document.getElementById('disk_size').value;
+      const availability = document.getElementById('availability_sla').value;
+
+      const cpuCost = parseFloat(pricingData.cpu[cpu] || 0);
+      const ramCost = parseFloat(pricingData.ram[ram] || 0);
+      const diskCost = parseFloat(pricingData.disk[disk] || 0);
+      const availabilityCost = parseFloat(pricingData.availability[availability] || 0);
+
+      const totalCost = (cpuCost + ramCost + diskCost + availabilityCost) * quantity;
+
+      document.getElementById('price_display').textContent = `$${totalCost.toFixed(2)}`;
+    }
+
+    document.addEventListener('DOMContentLoaded', calculatePrice);
+  </script>
+</body>
+</html>
+
+
+
+
+
+{% endblock content %}

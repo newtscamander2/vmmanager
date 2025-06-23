@@ -5,6 +5,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update -qq && \
     apt-get install -y -qq --no-install-recommends \
     curl \
+    ansible \
     ca-certificates \
     build-essential \
     libpq-dev \
@@ -29,5 +30,5 @@ COPY . /app
 
 RUN uv sync
 
-# Presuming there is a my_app command provided by the project
+# Run the Python server
 CMD ["uv", "run", "manage.py", "runserver", "0.0.0.0:8000"]
