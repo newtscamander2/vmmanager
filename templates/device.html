@@ -2,6 +2,8 @@
 
 {% block content %}
 
+{% load static %}
+
 <!DOCTYPE html>
 <html lang="en" >
 <head>
@@ -87,11 +89,11 @@
           Monitoring
           <select id="timeRangeSelect" class="border rounded px-2 py-1 text-sm">
             <option value="1m">Last 1 minute</option>
-            <option value="5m" selected>Last 5 minutes</option>
+            <option value="5m" >Last 5 minutes</option>
             <option value="30m">Last 30 minutes</option>
             <option value="1h">Last 1 hour</option>
             <option value="12h">Last 12 hours</option>
-            <option value="24h">Last 24 hours</option>
+            <option value="24h" selected>Last 24 hours</option>
             <option value="30d">Last 30 days</option>
             <option value="90d">Last 90 days</option>
           </select>
@@ -99,131 +101,21 @@
 
         <canvas id="cpuChart" class="mb-6" height="150"></canvas>
         <canvas id="ramChart" class="mb-6" height="150"></canvas>
+        <canvas id="diskIoChart" class="mb-6" height="150"></canvas>
+
       </div>
     {% else %}
       <p class="text-red-500">No device information available.</p>
     {% endif %}
   </div>
 
-  <script>
-    const deviceId = "{{ device.proxmox_vmid }}";
-    const timeRangeSelect = document.getElementById('timeRangeSelect');
-
-    function timeRangeToSeconds(range) {
-      switch(range) {
-        case '1m': return 60;
-        case '5m': return 300;
-        case '30m': return 1800;
-        case '1h': return 3600;
-        case '12h': return 43200;
-        case '24h': return 86400;
-        default: return 300;
-      }
-    }
-
-    async function fetchPrometheusData(apiUrl, rangeSeconds) {
-      const url = `${apiUrl}?range=${rangeSeconds}&device_id=${deviceId}`;
-      try {
-        const response = await fetch(url);
-        if (!response.ok) throw new Error(`Failed fetching ${url}`);
-        const data = await response.json();
-        if (!data.results || data.results.length === 0) throw new Error('No data');
-        return data.results[0].values;
-      } catch (error) {
-        console.error(error);
-        return [];
-      }
-    }
-
-    function processValues(values) {
-      const labels = values.map(v => new Date(v[0] * 1000).toLocaleTimeString());
-      const dataPoints = values.map(v => parseFloat(v[1]));
-      return { labels, dataPoints };
-    }
-
-    let cpuChart, ramChart;
-
-    async function renderCpuChart(rangeSeconds) {
-      const values = await fetchPrometheusData('/api/cpu-usage/', rangeSeconds);
-      const { labels, dataPoints } = processValues(values);
-      const cpuData = dataPoints.map(v => (1 - v) * 100); // invert idle to usage
-
-      if (cpuChart) cpuChart.destroy();
-
-      const ctx = document.getElementById('cpuChart').getContext('2d');
-      cpuChart = new Chart(ctx, {
-        type: 'line',
-        data: {
-          labels,
-          datasets: [{
-            label: 'CPU Usage (%)',
-            data: cpuData,
-            borderColor: 'rgba(75, 192, 192, 1)',
-            backgroundColor: 'rgba(75, 192, 192, 0.2)',
-            fill: true,
-            tension: 0.2
-          }]
-        },
-        options: {
-          scales: {
-            y: { beginAtZero: true, max: 100 }
-          },
-          plugins: { legend: { labels: { font: { size: 12 } } } }
-        }
-      });
-    }
-
-
-    async function renderRamChart(rangeSeconds) {
-  const values = await fetchPrometheusData('/api/ram-usage/', rangeSeconds);
-  const { labels, dataPoints } = processValues(values);
-  const ramData = dataPoints.map(v => parseFloat(v));
-
-  if (ramChart) ramChart.destroy();
-
-  const ctx = document.getElementById('ramChart').getContext('2d');
-  ramChart = new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels,
-      datasets: [{
-        label: 'RAM Usage (GB)',
-        data: ramData,
-        borderColor: 'rgba(153, 102, 255, 1)',
-        backgroundColor: 'rgba(153, 102, 255, 0.2)',
-        fill: true,
-        tension: 0.2
-      }]
-    },
-    options: {
-      scales: {
-        y: { beginAtZero: true, max: 100 }
-      },
-      plugins: { legend: { labels: { font: { size: 12 } } } }
-    }
-  });
-}
-
-
-
-
-
-    async function updateCharts() {
-      const selectedRange = timeRangeSelect.value;
-      const seconds = timeRangeToSeconds(selectedRange);
-      await renderCpuChart(seconds);
-      await renderRamChart(seconds);
-    }
-
-    // Initial load
-    updateCharts();
-
-    // Update on dropdown change
-    timeRangeSelect.addEventListener('change', updateCharts);
-  </script>
 </body>
 </html>
 
+<script>
+  const deviceId = "{{ device.proxmox_vmid }}";
+</script>
 
+<script src="{% static 'js/device.js' %}"></script>
 
 {% endblock content %}

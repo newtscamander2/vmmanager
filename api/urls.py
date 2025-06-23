@@ -25,6 +25,9 @@ urlpatterns = [
     path("view_devices", views.view_devices, name="view_devices"),
     path('api/cpu-usage/', views.cpu_usage),
     path('api/ram-usage/', views.ram_usage),
+    path('api/disk-read-usage/', views.disk_read_usage),
+    path('api/disk-write-usage/', views.disk_write_usage),
+
     
     path('new_device', views.new_device),
     path("new_device/submit/", views.submit_new_device, name="submit_new_device"),

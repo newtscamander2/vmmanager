@@ -224,7 +224,7 @@ def cpu_usage(request):
 
     try:
         device = Device.objects.get(proxmox_vmid=device_id)
-        promql = f'avg(rate(node_cpu_seconds_total{{mode="idle",instance="{device.nodeexporterip}:9100"}}[{range_seconds}s]))'
+        promql = f'avg(irate(node_cpu_seconds_total{{mode="idle",instance="{device.nodeexporterip}:9100"}}[{range_seconds}s]))'
         values = query_prometheus_range(promql, range_seconds)
         return JsonResponse({"results": [{"values": values}]})
     except Device.DoesNotExist:
@@ -247,6 +247,36 @@ def ram_usage(request):
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
 
+
+@require_GET
+def disk_read_usage(request):
+    device_id = request.GET.get("device_id")
+    range_seconds = int(request.GET.get("range", 300))
+
+    try:
+        device = Device.objects.get(proxmox_vmid=device_id)
+        promql = f'sum by(device) (irate(node_disk_read_bytes_total{{instance="{device.nodeexporterip}:9100"}}[{range_seconds}s])) / 1048576'
+        values = query_prometheus_range(promql, range_seconds)
+        return JsonResponse({"results": [{"values": values}]})
+    except Device.DoesNotExist:
+        return JsonResponse({"error": "Device not found"}, status=404)
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=500)
+
+@require_GET
+def disk_write_usage(request):
+    device_id = request.GET.get("device_id")
+    range_seconds = int(request.GET.get("range", 300))
+
+    try:
+        device = Device.objects.get(proxmox_vmid=device_id)
+        promql = f'sum by(device) (irate(node_disk_written_bytes_total{{instance="{device.nodeexporterip}:9100"}}[{range_seconds}s])) / 1048576'
+        values = query_prometheus_range(promql, range_seconds)
+        return JsonResponse({"results": [{"values": values}]})
+    except Device.DoesNotExist:
+        return JsonResponse({"error": "Device not found"}, status=404)
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=500)
 
 @require_POST
 def submit_new_device(request):
