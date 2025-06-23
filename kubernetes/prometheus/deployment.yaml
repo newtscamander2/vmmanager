@@ -12,6 +12,18 @@ spec:
       labels:
         app: prometheus
     spec:
+      initContainers:
+        - name: init-targets
+          image: busybox
+          command:
+            - /bin/sh
+            - -c
+            - |
+              mkdir -p /etc/prometheus/targets && \
+              echo '[]' > /etc/prometheus/targets/targets.json
+          volumeMounts:
+            - name: targets-volume
+              mountPath: /etc/prometheus/targets
       containers:
         - name: prometheus
           image: prom/prometheus
