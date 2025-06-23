@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     'compressor',
     "crispy_forms",
     "crispy_bootstrap4",
+    'drf_yasg',
 ]
 
 MIDDLEWARE = [
