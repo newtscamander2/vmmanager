@@ -25,16 +25,16 @@ urlpatterns = [
     path("view_devices", views.view_devices, name="view_devices"),
     path('api/cpu-usage/', views.cpu_usage),
     path('api/ram-usage/', views.ram_usage),
-    path('api/disk-used/', views.disk_used),
-    path('api/disk-free/', views.disk_free),
-    path('api/network-in/', views.network_in),
-    path('api/network-out/', views.network_out),
-    path('api/uptime/', views.uptime),
+    path('api/disk-read-usage/', views.disk_read_usage),
+    path('api/disk-write-usage/', views.disk_write_usage),
+
+    
     path('new_device', views.new_device),
     path("new_device/submit/", views.submit_new_device, name="submit_new_device"),
     path("signup", views.signup_user, name="signup_user"),
     path("login", views.login_user, name="login_user"),
     path("usersettings", views.usersettings, name="usersettings"),
+    path('prometheus/targets/', views.prometheus_targets),
 
     # Swagger UI:
     re_path(r'^swagger/$', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),
@@ -47,5 +47,3 @@ urlpatterns = [
 
 
 ]
-
-

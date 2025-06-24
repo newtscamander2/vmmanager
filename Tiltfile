@@ -8,7 +8,10 @@ k8s_yaml('kubernetes/django/createsuperuser.yaml')
 
 k8s_yaml('kubernetes/prometheus/configmap.yaml')
 k8s_yaml('kubernetes/prometheus/deployment.yaml')
+k8s_yaml('kubernetes/prometheus/prometheus-targets-pvc.yaml')
 k8s_yaml('kubernetes/prometheus/service.yaml')
+
+
 k8s_yaml('kubernetes/grafana/deployment.yaml')
 k8s_yaml('kubernetes/grafana/service.yaml')
 

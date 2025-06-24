@@ -12,6 +12,20 @@ spec:
       labels:
         app: prometheus
     spec:
+      initContainers:
+        - name: fix-permissions
+          image: busybox
+          command:
+            - sh
+            - -c
+            - |
+              chown -R 65534:65534 /etc/prometheus/targets
+          securityContext:
+            runAsUser: 0
+          volumeMounts:
+            - name: targets-volume
+              mountPath: /etc/prometheus/targets
+
       containers:
         - name: prometheus
           image: prom/prometheus
@@ -22,6 +36,31 @@ spec:
           volumeMounts:
             - name: config-volume
               mountPath: /etc/prometheus
+            - name: targets-volume
+              mountPath: /etc/prometheus/targets
+
+        - name: sync-targets
+          image: curlimages/curl
+          command:
+            - /bin/sh
+            - -c
+            - |
+              while true; do
+                echo "Fetching targets..."
+                if curl -sfL http://django-service:8000/prometheus/targets -o /etc/prometheus/targets/targets.tmp; then
+                  if [ -s /etc/prometheus/targets/targets.tmp ]; then
+                    mv /etc/prometheus/targets/targets.tmp /etc/prometheus/targets/targets.json
+                    echo "Successfully updated targets.json:"
+                    cat /etc/prometheus/targets/targets.json
+                  else
+                    echo "Downloaded file is empty, skipping update."
+                  fi
+                else
+                  echo "Failed to fetch targets from Django"
+                fi
+                sleep 30
+              done
+          volumeMounts:
             - name: targets-volume
               mountPath: /etc/prometheus/targets
       volumes:

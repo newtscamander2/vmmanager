@@ -16,7 +16,7 @@ build-image: docker-env ## Build Docker image inside Minikube Docker
 
 start-minikube: ## Start Minikube VM with custom resources
 	minikube stop || true
-	minikube start --driver=virtualbox --cpus=7 --memory=16000 --disk-size=60g
+	minikube start --driver=virtualbox --cpus=7 --memory=16000 --disk-size=90g
 
 reset-k8s: ## Delete all Kubernetes resources
 	-files=$$(find kubernetes/ -name '*.yaml' -o -name '*.yml'); \

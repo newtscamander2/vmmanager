@@ -1,6 +1,13 @@
 from django.db import models
 from django.contrib.auth.models import User
 
+class Organization(models.Model):
+    name = models.CharField(max_length=100, blank=True)
+    organization_created_time = models.DateTimeField(auto_now=False, auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.name}"
+
 class Device(models.Model):
     name = models.CharField(max_length=100, null=True, blank=True)
     region = models.CharField(max_length=50, null=True, blank=True)
@@ -16,17 +23,8 @@ class Device(models.Model):
     proxmox_vmid = models.CharField(max_length=100, unique=True, null=True, blank=True)
     time_purchased = models.DateTimeField(auto_now_add=True, null=True, blank=True)
     last_edited = models.DateTimeField(auto_now=True, null=True, blank=True)
-
-
-from django.db import models
-from django.contrib.auth.models import User
-
-class Organization(models.Model):
-    name = models.CharField(max_length=100, blank=True)
-    organization_created_time = models.DateTimeField(auto_now=False, auto_now_add=True)
-
-    def __str__(self):
-        return f"{self.name}"
+    nodeexporterip = models.CharField(max_length=100, unique=True, null=True, blank=True)
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE, null=True, blank=True)
 
 class UserProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE)

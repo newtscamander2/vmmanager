@@ -26,7 +26,7 @@ SECRET_KEY = 'django-insecure-n1hq6q0%no#_6)+v+l^d#it4!nfeoy$t4*^%^pmkgig_c*781n
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ["vmmanager.local", "localhost"]
+ALLOWED_HOSTS = ["vmmanager.local", "localhost", "django-service"]
 
 
 CRISPY_TEMPLATE_PACK="bootstrap4"
@@ -136,6 +136,10 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = os.path.join(BASE_DIR, 'static')
+STATICFILES_DIRS = (
+    os.path.join(BASE_DIR, 'static_assets'),
+)
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
