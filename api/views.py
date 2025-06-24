@@ -196,7 +196,7 @@ def vm_get_all_info(request):
         )
     return JsonResponse([vm_info], safe=False)
 
-PROMETHEUS_URL = 'http://192.168.59.160:30090//api/v1/query_range'
+PROMETHEUS_URL = 'http://192.168.59.162:30090//api/v1/query_range'
 
 def query_prometheus_range(promql, range_seconds):
     end = int(datetime.utcnow().timestamp())
