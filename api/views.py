@@ -295,7 +295,7 @@ def submit_new_device(request):
         comment = request.POST.get('user_comment', '')
         is_locked = request.POST.get('lock_device') == 'on'
 
-        ram_mb = ram_gb/1024
+        ram_mb = ram_gb*1024
 
         if not base_name:
             messages.error(request, "VM name is required.")

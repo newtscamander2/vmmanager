@@ -3,6 +3,7 @@ from proxmoxer import ProxmoxAPI
 from proxmoxer.core import ResourceException
 from dotenv import load_dotenv
 import os
+import time
 
 def connect_to_proxmox():
     load_dotenv()
@@ -92,21 +93,33 @@ def get_next_vmid(proxmox=None):
     print(f"The NEXT ID is: {next_id}")
     return next_id
 
+import time
+
+def wait_for_task(proxmox, node, upid, timeout=60):
+    for _ in range(timeout):
+        status = proxmox.nodes(node).tasks(upid).status.get()
+        if status.get('status') == 'stopped':
+            return
+        time.sleep(1)
+    raise TimeoutError(f"Timeout waiting for task {upid}")
+
 def clone_vm_from_template(name, cpu, ram_mb, disk_gb, template_vmid=100):
     proxmox = connect_to_proxmox()
     vmid = get_next_vmid(proxmox)
-
     proxmox_host = "vbox"
 
-    # Step 1: Clone the template
-    proxmox.nodes(proxmox_host).qemu(template_vmid).clone.create(
+    # Step 1: Clone the template and get UPID
+    clone_task = proxmox.nodes(proxmox_host).qemu(template_vmid).clone.create(
         newid=vmid,
         name=name,
-        full=1  # full clone; set to 0 for linked clone (if supported)
+        full=1  # Full clone
     )
 
-    # Step 2: Configure the cloned VM
-    proxmox.nodes(proxmox_host).qemu(vmid).config.post(
+    # Wait until clone task is finished (VM unlocked)
+    wait_for_task(proxmox, proxmox_host, clone_task)
+
+    # Step 2: Apply the configuration once unlocked
+    proxmox.nodes(proxmox_host).qemu(vmid).config.set(
         cores=cpu,
         memory=ram_mb,
         scsihw='virtio-scsi-pci',
@@ -114,7 +127,7 @@ def clone_vm_from_template(name, cpu, ram_mb, disk_gb, template_vmid=100):
         agent=1
     )
 
-    # Step 3: Resize disk (optional, only if full clone and supported)
+    # Step 3: Resize disk
     try:
         proxmox.nodes(proxmox_host).qemu(vmid).resize.post(
             disk='scsi0',

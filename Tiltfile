@@ -15,6 +15,9 @@ k8s_yaml('kubernetes/prometheus/service.yaml')
 k8s_yaml('kubernetes/grafana/deployment.yaml')
 k8s_yaml('kubernetes/grafana/service.yaml')
 
+k8s_yaml('kubernetes/wireguard')
+k8s_resource('wireguard')
+
 
 k8s_resource('django-app', port_forwards=8000, links=['http://localhost:8000/view_devices'])
 docker_build('your-django-image', '.')
