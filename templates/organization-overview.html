@@ -1,0 +1,103 @@
+{% extends "_base.html" %}
+
+{% block content %}
+
+
+{% load static %}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Organization overview</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+  <div class="max-w-5xl mx-auto p-6">
+    <h1 class="text-3xl font-bold mb-6">Organization Overview</h1>
+
+    <div class="mb-8 p-4 bg-white rounded-xl shadow">
+      <p class="text-xl">Total VMs in your organization:</p>
+      <p class="text-4xl font-semibold text-indigo-600 mt-2">{{ number_of_vms_in_user_org }}</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="bg-white p-4 rounded-xl shadow">
+        <h2 class="text-xl font-semibold mb-2">Devices by Region</h2>
+        <canvas id="regionChart" width="400" height="400"></canvas>
+      </div>
+      <div class="bg-white p-4 rounded-xl shadow">
+        <h2 class="text-xl font-semibold mb-2">Devices by Operating System</h2>
+        <canvas id="osChart" width="400" height="400"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const regionChartCtx = document.getElementById('regionChart').getContext('2d');
+    const osChartCtx = document.getElementById('osChart').getContext('2d');
+
+    const regionChart = new Chart(regionChartCtx, {
+      type: 'pie',
+      data: {
+        labels: {{ device_charts.region.labels|safe }},
+        datasets: [{
+          label: 'Region Distribution',
+          data: {{ device_charts.region.data|safe }},
+          backgroundColor: [
+            '#4F46E5', '#0EA5E9', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'
+          ],
+        }]
+      },
+      options: {
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: { font: { size: 14 } }
+          },
+          title: {
+            display: false
+          }
+        }
+      }
+    });
+
+    const osChart = new Chart(osChartCtx, {
+      type: 'pie',
+      data: {
+        labels: {{ device_charts.os.labels|safe }},
+        datasets: [{
+          label: 'Operating System Distribution',
+          data: {{ device_charts.os.data|safe }},
+          backgroundColor: [
+            '#14B8A6', '#6366F1', '#F43F5E', '#F97316', '#22C55E', '#3B82F6'
+          ],
+        }]
+      },
+      options: {
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: { font: { size: 14 } }
+          },
+          title: {
+            display: false
+          }
+        }
+      }
+    });
+  </script>
+
+</body>
+</html>
+
+
+
+
+
+
+
+{% endblock content %}

@@ -134,6 +134,55 @@ def view_devices(request):
     return render(request, 'devices.html', context)
 
 
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+from django.db.models import Count
+from .models import Device
+
+@login_required
+def organization_overview(request):
+    user_org = getattr(request.user.userprofile, 'organization', None)
+    if not user_org:
+        return render(request, 'organization-overview.html')
+
+    number_of_vms_in_user_org = Device.objects.filter(organization=user_org).count()
+
+    # Pie chart for region distribution
+    region_distribution = (
+        Device.objects
+        .filter(organization=user_org)
+        .values('region')
+        .annotate(count=Count('id'))
+    )
+    region_labels = [entry['region'] or "Unknown" for entry in region_distribution]
+    region_data = [entry['count'] for entry in region_distribution]
+
+    # Pie chart for operating system distribution
+    os_distribution = (
+        Device.objects
+        .filter(organization=user_org)
+        .values('operating_system')
+        .annotate(count=Count('id'))
+    )
+    os_labels = [entry['operating_system'] or "Unknown" for entry in os_distribution]
+    os_data = [entry['count'] for entry in os_distribution]
+
+    context = {
+        'number_of_vms_in_user_org': number_of_vms_in_user_org,
+        'device_charts': {
+            'region': {
+                'labels': region_labels,
+                'data': region_data,
+            },
+            'os': {
+                'labels': os_labels,
+                'data': os_data,
+            }
+        }
+    }
+
+    return render(request, 'organization-overview.html', context)
+
 def new_device(request):
     pricing_path = os.path.join(settings.BASE_DIR, 'pricing/pricing.json')
     with open(pricing_path, 'r') as file:
@@ -196,7 +245,7 @@ def vm_get_all_info(request):
         )
     return JsonResponse([vm_info], safe=False)
 
-PROMETHEUS_URL = 'http://192.168.59.162:30090//api/v1/query_range'
+PROMETHEUS_URL = 'http://192.168.59.166:30090//api/v1/query_range'
 
 def query_prometheus_range(promql, range_seconds):
     end = int(datetime.utcnow().timestamp())
