@@ -12,7 +12,6 @@ RUN apt-get update -qq && \
     postgresql-client && \
     rm -rf /var/lib/apt/lists/*
 
-
 # Download the latest uv installer
 ADD https://astral.sh/uv/install.sh /uv-installer.sh
 

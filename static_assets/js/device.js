@@ -34,7 +34,7 @@ function processValues(values) {
   return { labels, dataPoints };
 }
 
-let cpuChart, ramChart, diskIoChart;
+let cpuChart, ramChart, diskIoChart, networkBytesChart, networkPacketsChart, networkErrorsChart;
 
 async function renderCpuChart(rangeSeconds) {
   const values = await fetchPrometheusData('/api/cpu-usage/', rangeSeconds);
@@ -150,15 +150,174 @@ async function renderDiskIoChart(rangeSeconds) {
   });
 }
 
-async function updateCharts() {
-  const selectedRange = timeRangeSelect.value;
-  const seconds = timeRangeToSeconds(selectedRange);
-  await Promise.all([
-    renderCpuChart(seconds),
-    renderRamChart(seconds),
-    renderDiskIoChart(seconds)
-  ]);
+async function renderNetworkBytesChart(rangeSeconds) {
+  const rxBytes = await fetchPrometheusData('/api/network-receive-bytes/', rangeSeconds);
+  const txBytes = await fetchPrometheusData('/api/network-transmit-bytes/', rangeSeconds);
+
+  const { labels, dataPoints: rxBytesData } = processValues(rxBytes);
+  const { dataPoints: txBytesData } = processValues(txBytes);
+
+  if (networkBytesChart) networkBytesChart.destroy();
+
+  const ctx = document.getElementById('networkBytesChart').getContext('2d');
+  networkBytesChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Receive Bytes (Mb/s)',
+          data: rxBytesData.map(v => (v * 8) / 1_000_000),
+          borderColor: 'rgba(75, 192, 192, 1)',
+          backgroundColor: 'rgba(75, 192, 192, 0.2)',
+          fill: false,
+          tension: 0.2
+        },
+        {
+          label: 'Transmit Bytes (Mb/s)',
+          data: txBytesData.map(v => (v * 8) / 1_000_000),
+          borderColor: 'rgba(255, 159, 64, 1)',
+          backgroundColor: 'rgba(255, 159, 64, 0.2)',
+          fill: false,
+          tension: 0.2
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        y: {
+          beginAtZero: true,
+          title: { display: true, text: 'Megabits per second (MB)' }
+        }
+      },
+      plugins: {
+        legend: { display: true, labels: { font: { size: 12 } } },
+        tooltip: { mode: 'index', intersect: false }
+      }
+    }
+  });
 }
+
+async function renderNetworkPacketsChart(rangeSeconds) {
+  const rxPackets = await fetchPrometheusData('/api/network-receive-packets/', rangeSeconds);
+  const txPackets = await fetchPrometheusData('/api/network-transmit-packets/', rangeSeconds);
+
+  const { labels, dataPoints: rxPacketsData } = processValues(rxPackets);
+  const { dataPoints: txPacketsData } = processValues(txPackets);
+
+  if (networkPacketsChart) networkPacketsChart.destroy();
+
+  const ctx = document.getElementById('networkPacketsChart').getContext('2d');
+  networkPacketsChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Receive Packets/s',
+          data: rxPacketsData,
+          borderColor: 'rgba(54, 162, 235, 1)',
+          backgroundColor: 'rgba(54, 162, 235, 0.2)',
+          fill: false,
+          tension: 0.2
+        },
+        {
+          label: 'Transmit Packets/s',
+          data: txPacketsData,
+          borderColor: 'rgba(153, 102, 255, 1)',
+          backgroundColor: 'rgba(153, 102, 255, 0.2)',
+          fill: false,
+          tension: 0.2
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        y: {
+          beginAtZero: true,
+          title: { display: true, text: 'Packets per second' }
+        }
+      },
+      plugins: {
+        legend: { display: true, labels: { font: { size: 12 } } },
+        tooltip: { mode: 'index', intersect: false }
+      }
+    }
+  });
+}
+
+async function renderNetworkErrorsChart(rangeSeconds) {
+  const rxErrors = await fetchPrometheusData('/api/network-receive-errors/', rangeSeconds);
+  const txErrors = await fetchPrometheusData('/api/network-transmit-errors/', rangeSeconds);
+
+  const { labels, dataPoints: rxErrorsData } = processValues(rxErrors);
+  const { dataPoints: txErrorsData } = processValues(txErrors);
+
+  if (networkErrorsChart) networkErrorsChart.destroy();
+
+  const ctx = document.getElementById('networkErrorsChart').getContext('2d');
+  networkErrorsChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Receive Errors/s',
+          data: rxErrorsData,
+          borderColor: 'rgba(255, 99, 132, 1)',
+          backgroundColor: 'rgba(255, 99, 132, 0.2)',
+          fill: false,
+          tension: 0.2
+        },
+        {
+          label: 'Transmit Errors/s',
+          data: txErrorsData,
+          borderColor: 'rgba(255, 206, 86, 1)',
+          backgroundColor: 'rgba(255, 206, 86, 0.2)',
+          fill: false,
+          tension: 0.2
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        y: {
+          beginAtZero: true,
+          title: { display: true, text: 'Errors per second' }
+        }
+      },
+      plugins: {
+        legend: { display: true, labels: { font: { size: 12 } } },
+        tooltip: { mode: 'index', intersect: false }
+      }
+    }
+  });
+}
+
+
+
+
+async function updateCharts() {
+  try {
+    const selectedRange = timeRangeSelect.value;
+    const seconds = timeRangeToSeconds(selectedRange);
+    await Promise.all([
+      renderCpuChart(seconds),
+      renderRamChart(seconds),
+      renderDiskIoChart(seconds),
+      renderNetworkBytesChart(seconds),
+      renderNetworkPacketsChart(seconds),
+      renderNetworkErrorsChart(seconds),
+
+    ]);
+  } catch (error) {
+    console.error("Error updating charts:", error);
+  }
+}
+
 
 // Initial load
 updateCharts();

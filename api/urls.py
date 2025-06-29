@@ -37,6 +37,13 @@ urlpatterns = [
     path('prometheus/targets/', views.prometheus_targets),
     path('organization_overview', views.organization_overview),
 
+    path('api/network-receive-bytes/', views.network_receive_bytes),
+    path('api/network-transmit-bytes/', views.network_transmit_bytes),
+    path('api/network-receive-packets/', views.network_receive_packets),
+    path('api/network-transmit-packets/', views.network_transmit_packets),
+    path('api/network-receive-errors/', views.network_receive_errors),
+    path('api/network-transmit-errors/', views.network_transmit_errors),
+
 
     # Swagger UI:
     re_path(r'^swagger/$', schema_view.with_ui('swagger', cache_timeout=0), name='schema-swagger-ui'),

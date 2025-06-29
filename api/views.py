@@ -28,6 +28,7 @@ from .proxmox_utils import connect_to_proxmox, clone_vm_from_template
 import logging
 from django.http import JsonResponse
 from .models import Device
+import pytz
 
 def prometheus_targets(request):
     targets = [f"{device.nodeexporterip}:9100" for device in Device.objects.exclude(nodeexporterip="")]
@@ -221,6 +222,11 @@ def view_device(request):
 
 
     device_events = device.events.all().order_by('-timestamp')
+    tz = pytz.timezone('Europe/Copenhagen')
+
+    for event in device_events:
+        # convert timestamp to desired timezone
+        event.local_timestamp = event.timestamp.astimezone(tz)
 
     context = {
         'vm': vm,
@@ -249,7 +255,7 @@ def vm_get_all_info(request):
         )
     return JsonResponse([vm_info], safe=False)
 
-PROMETHEUS_URL = 'http://192.168.59.166:30090//api/v1/query_range'
+PROMETHEUS_URL = 'http://192.168.59.167:30090/api/v1/query_range'
 
 def query_prometheus_range(promql, range_seconds):
     end = int(datetime.utcnow().timestamp())
@@ -330,6 +336,99 @@ def disk_write_usage(request):
         return JsonResponse({"error": "Device not found"}, status=404)
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
+
+@require_GET
+def network_receive_bytes(request):
+    device_id = request.GET.get("device_id")
+    range_seconds = int(request.GET.get("range", 300))
+
+    try:
+        device = Device.objects.get(proxmox_vmid=device_id)
+        promql = f'sum by (instance) (irate(node_network_receive_bytes_total{{instance="{device.nodeexporterip}:9100", device!~"lo"}}[{range_seconds}s]))'
+        print(f"The range in seconds is: {range_seconds}")
+        values = query_prometheus_range(promql, range_seconds)
+        print(f"The promql query is {promql}, {values}")
+        return JsonResponse({"results": [{"values": values}]})
+    except Device.DoesNotExist:
+        return JsonResponse({"error": "Device not found"}, status=404)
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=500)
+
+@require_GET
+def network_transmit_bytes(request):
+    device_id = request.GET.get("device_id")
+    range_seconds = int(request.GET.get("range", 300))
+
+    try:
+        device = Device.objects.get(proxmox_vmid=device_id)
+        promql = f'sum by (instance) (irate(node_network_transmit_bytes_total{{instance="{device.nodeexporterip}:9100", device!~"lo"}}[{range_seconds}s]))'
+        values = query_prometheus_range(promql, range_seconds)
+        return JsonResponse({"results": [{"values": values}]})
+    except Device.DoesNotExist:
+        return JsonResponse({"error": "Device not found"}, status=404)
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=500)
+
+@require_GET
+def network_receive_packets(request):
+    device_id = request.GET.get("device_id")
+    range_seconds = int(request.GET.get("range", 300))
+
+    try:
+        device = Device.objects.get(proxmox_vmid=device_id)
+        promql = f'sum by (instance) (irate(node_network_receive_packets_total{{instance="{device.nodeexporterip}:9100", device!~"lo"}}[{range_seconds}s]))'
+        values = query_prometheus_range(promql, range_seconds)
+        return JsonResponse({"results": [{"values": values}]})
+    except Device.DoesNotExist:
+        return JsonResponse({"error": "Device not found"}, status=404)
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=500)
+
+@require_GET
+def network_transmit_packets(request):
+    device_id = request.GET.get("device_id")
+    range_seconds = int(request.GET.get("range", 300))
+
+    try:
+        device = Device.objects.get(proxmox_vmid=device_id)
+        promql = f'sum by (instance) (irate(node_network_transmit_packets_total{{instance="{device.nodeexporterip}:9100", device!~"lo"}}[{range_seconds}s]))'
+        values = query_prometheus_range(promql, range_seconds)
+        return JsonResponse({"results": [{"values": values}]})
+    except Device.DoesNotExist:
+        return JsonResponse({"error": "Device not found"}, status=404)
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=500)
+
+@require_GET
+def network_receive_errors(request):
+    device_id = request.GET.get("device_id")
+    range_seconds = int(request.GET.get("range", 300))
+
+    try:
+        device = Device.objects.get(proxmox_vmid=device_id)
+        promql = f'sum by (instance) (irate(node_network_receive_errs_total{{instance="{device.nodeexporterip}:9100", device!~"lo"}}[{range_seconds}s]))'
+        values = query_prometheus_range(promql, range_seconds)
+        return JsonResponse({"results": [{"values": values}]})
+    except Device.DoesNotExist:
+        return JsonResponse({"error": "Device not found"}, status=404)
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=500)
+
+@require_GET
+def network_transmit_errors(request):
+    device_id = request.GET.get("device_id")
+    range_seconds = int(request.GET.get("range", 300))
+
+    try:
+        device = Device.objects.get(proxmox_vmid=device_id)
+        promql = f'sum by (instance) (irate(node_network_transmit_errs_total{{instance="{device.nodeexporterip}:9100", device!~"lo"}}[{range_seconds}s]))'
+        values = query_prometheus_range(promql, range_seconds)
+        return JsonResponse({"results": [{"values": values}]})
+    except Device.DoesNotExist:
+        return JsonResponse({"error": "Device not found"}, status=404)
+    except Exception as e:
+        return JsonResponse({"error": str(e)}, status=500)
+
 
 @require_POST
 def submit_new_device(request):
