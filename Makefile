@@ -17,6 +17,7 @@ build-image: docker-env ## Build Docker image inside Minikube Docker
 start-minikube: ## Start Minikube VM with custom resources
 	minikube stop || true
 	minikube start --driver=virtualbox --cpus=7 --memory=16000 --disk-size=30g
+	minikube config set addons ingress true
 
 reset-k8s:
 	-files=$$(find kubernetes/ -name '*.yaml' -o -name '*.yml'); \
@@ -64,3 +65,12 @@ apply-k8s: ## Apply all Kubernetes resources and jobs
 
 up: ## Spin up the entire project
 	make start-minikube build-image apply-k8s
+
+update-ansible-hostname: ### Update the Ansible hostname
+	@sudo sed -i '/ansible-awx.vmmanager.local/d' /etc/hosts
+	@echo "$$(minikube ip) ansible-awx.vmmanager.local" | sudo tee -a /etc/hosts
+
+get-ansible-secret: ### Retrieve Ansible AWX username and password
+	echo "Username: admin"
+	echo "Password: "
+	kubectl get secret awx-demo-admin-password -n awx -o jsonpath='{.data.password}' | base64 --decode
