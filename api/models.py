@@ -32,3 +32,19 @@ class UserProfile(models.Model):
 
     def __str__(self):
         return f"{self.user.username}'s profile"
+
+class DeviceEvent(models.Model):
+    ACTION_CHOICES = [
+        ('vm_created', 'VM Created'),
+        ('vm_deleted', 'VM Deleted'),
+        ('vm_updated', 'VM Updated'),
+    ]
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    organization = models.ForeignKey(Organization, on_delete=models.CASCADE)
+    action = models.CharField(max_length=50, choices=ACTION_CHOICES)
+    timestamp = models.DateTimeField(auto_now_add=True)
+    device = models.ForeignKey(Device, on_delete=models.CASCADE, related_name='events')
+
+    def __str__(self):
+        return f"{self.device.name} - {self.user.username} - {self.action}"

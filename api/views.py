@@ -219,9 +219,13 @@ def view_device(request):
         vm = {"error": str(e)}
         print(f"Error retrieving VM info: {e}")
 
+
+    device_events = device.events.all().order_by('-timestamp')
+
     context = {
         'vm': vm,
         'device': device,
+        'device_events':device_events,
     }
     return render(request, 'device.html', context)
 

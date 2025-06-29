@@ -87,10 +87,13 @@
         <div class="bg-white shadow p-4 rounded-lg">
           <h2 class="text-lg font-semibold mb-2">Activities</h2>
           <ul class="text-sm text-gray-700 list-disc pl-5 space-y-1">
-            <li>Started VM</li>
-            <li>Updated Software</li>
-            <li>Snapshot created</li>
-            <li>Resource alert</li>
+            {% for device_event in device_events%}
+            {{device_event.timestamp}} {{device_event.user.username}} {{device_event.action}}<br>
+
+            {% empty %}
+            <li>No events for this device.</li>
+
+            {% endfor %}
           </ul>
         </div>
 
